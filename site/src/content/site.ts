@@ -135,6 +135,16 @@ export const faqs: Faq[] = [
     answer: "Not online. Please call the location you ordered from, and we'll help.",
   },
   {
+    question: 'Can I return or exchange a meal?',
+    answer:
+      "Yes, within 30 days. If something's wrong with your meal, bring your receipt or pickup code to the location you ordered from. A manager can refund it, exchange it, or have the kitchen remake it for you.",
+  },
+  {
+    question: 'Can I start a return online?',
+    answer:
+      'Not online. Bring your receipt or pickup code to the counter, and our team will take care of it in a few minutes.',
+  },
+  {
     question: 'What if a dish shows "Sold out"?',
     answer:
       'We only accept orders we can actually make. A dish comes back as soon as we restock, usually without you having to refresh.',
