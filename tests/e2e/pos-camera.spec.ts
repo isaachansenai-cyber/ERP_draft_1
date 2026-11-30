@@ -59,7 +59,7 @@ test('an employee scans, confirms a quantity and accepts the order as usual', as
   await expect(confirm).toContainText('Brazilian Chicken Strogonoff', { timeout: 15_000 });
   await expect(confirm).toContainText('Scanned FG-001');
   await expect(confirm).toContainText(/available now/);
-  await expect(page.getByLabel('quantity')).toHaveCount(0);
+  await expect(page.getByTestId('pos-cart').getByLabel('quantity', { exact: true })).toHaveCount(0);
   await confirm.getByRole('button', { name: 'Increase quantity' }).click();
   await confirm.getByRole('button', { name: 'Add to order' }).click();
 
@@ -72,7 +72,7 @@ test('an employee scans, confirms a quantity and accepts the order as usual', as
   await scanner.getByRole('button', { name: 'Close camera' }).click();
   await expect(scanner).toHaveCount(0);
   await expect(page.getByText('Added 2 × Brazilian Chicken Strogonoff.')).toBeVisible();
-  await expect(page.getByLabel('quantity')).toHaveText('2');
+  await expect(page.getByTestId('pos-cart').getByLabel('quantity', { exact: true })).toHaveText('2');
 
   await page.getByLabel('Pickup name (optional)').fill('Camera test');
   await page.getByRole('button', { name: 'Accept order' }).click();
@@ -105,6 +105,6 @@ test('cancelling the confirm step adds nothing', async ({ page }) => {
   await expect(page.getByTestId('camera-scanner')).toBeVisible();
   await page.keyboard.press('Escape'); // now closes the camera
   await expect(page.getByTestId('camera-scanner')).toHaveCount(0);
-  await expect(page.getByLabel('quantity')).toHaveCount(0);
+  await expect(page.getByTestId('pos-cart').getByLabel('quantity', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Scan or type item code')).toBeFocused();
 });

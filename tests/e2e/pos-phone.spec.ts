@@ -69,7 +69,7 @@ test('an employee takes and pays for an order on a phone', async ({ page }) => {
 
   await page.getByRole('button', { name: /Brazilian Chicken Strogonoff/ }).click();
   await page.getByRole('button', { name: /Brazilian Chicken Strogonoff/ }).click();
-  await page.getByRole('button', { name: /Carne Asada Tacos/ }).click();
+  await page.getByRole('button', { name: /Korean Fried Chicken with Rice/ }).click();
   await expect(bar).toContainText('3 items');
   const estimate = (await bar.textContent())!.match(/\$[\d,]+\.\d\d/)![0];
 
@@ -98,7 +98,7 @@ test('an employee takes and pays for an order on a phone', async ({ page }) => {
 test('an employee discount asks for manager approval inside the phone cart', async ({ page }) => {
   await signIn(page, 'DEMO-LOC-SFO-EMP-1');
   await page.goto('./#/pos');
-  await page.getByRole('button', { name: /Carne Asada Tacos/ }).click();
+  await page.getByRole('button', { name: /Korean Fried Chicken with Rice/ }).click();
   await page.getByTestId('pos-bottom-bar').getByRole('button', { name: 'View order' }).click();
   const cart = page.getByTestId('pos-cart');
   await cart.getByLabel('Discount %').fill('10');

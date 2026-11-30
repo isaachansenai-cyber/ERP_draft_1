@@ -49,10 +49,12 @@ test('is explained as not sellable and nothing is added', async ({ page }) => {
   await page.getByRole('button', { name: 'Scan with camera' }).click();
   const confirm = page.getByTestId('scan-confirm');
   await expect(confirm).toContainText('Ingredient — not sellable', { timeout: 15_000 });
-  await expect(confirm.getByRole('alert')).toContainText('ING-001 is an ingredient label. Nothing was added.');
+  const alert = confirm.getByRole('alert');
+  await expect(alert).toContainText('ING-001 is an ingredient label.');
+  await expect(alert).toContainText('Nothing was added.');
   await expect(confirm.getByLabel('Quantity')).toHaveCount(0);
   await confirm.getByRole('button', { name: 'Scan again' }).click();
   await expect(confirm).toHaveCount(0);
   await page.getByRole('button', { name: 'Close camera' }).click();
-  await expect(page.getByLabel('quantity')).toHaveCount(0);
+  await expect(page.getByTestId('pos-cart').getByLabel('quantity', { exact: true })).toHaveCount(0);
 });
