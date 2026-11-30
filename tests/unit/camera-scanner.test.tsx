@@ -73,6 +73,17 @@ describe('CameraScanner', () => {
     await waitFor(() => expect(onDetected).toHaveBeenCalledWith('RET-002'));
   });
 
+  it('never reports a code that is not read the same on consecutive frames', async () => {
+    const { view, onDetected } = setup();
+    await waitFor(() => expect(screen.getByTestId('camera-scanner-status').textContent).toMatch(/inside the box/));
+    // The camera flips between two neighbouring labels (phone moving across the label sheet).
+    const flip = { n: 0 };
+    Object.defineProperty(view, 'code', { get: () => (flip.n++ % 2 === 0 ? 'FG-001' : 'ING-006'), configurable: true });
+    const before = view.calls;
+    await waitFor(() => expect(view.calls).toBeGreaterThan(before + 5));
+    expect(onDetected).not.toHaveBeenCalled();
+  });
+
   it('does not decode while the confirm step is open, and does not re-report the same label after it', async () => {
     const { view, onDetected, rerender, camera, onClose } = setup();
     view.code = 'FG-002';
