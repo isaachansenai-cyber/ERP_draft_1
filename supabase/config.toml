@@ -424,3 +424,11 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# ERP assistant (ADR 0050). The function checks the caller itself: it calls
+# get_my_context with the caller's token and refuses anyone but managers and the
+# owner, so gateway JWT verification is off (it would also reject sessions signed
+# with the newer asymmetric keys). Secret: ANTHROPIC_API_KEY (never committed).
+[functions.erp-assistant]
+enabled = true
+verify_jwt = false
