@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { SupplierRequestsList, useSupplierRequests } from '../components/SupplierRequests';
@@ -6,6 +6,7 @@ import { Badge, Empty, Loading, Notice, QueryError, ScrollRegion } from '../comp
 import { formatCents, formatDateTime } from '../lib/format';
 import { cell, type SalesSummary, type SummaryRow } from '../lib/salesSummary';
 import { callRpc } from '../lib/rpc';
+import { supabase } from '../lib/supabase';
 
 interface ReorderAlerts {
   refreshed_at: string;
@@ -100,6 +101,19 @@ interface Tile {
   label: string;
   value: string;
   note?: string;
+  /** Whole-percent change vs yesterday; null/undefined hides the arrow. */
+  change?: number | null;
+}
+
+/** Today vs yesterday from the 7-day chart's last two days (same source for both). */
+interface DayChanges {
+  net: number | null;
+  orders: number | null;
+  average: number | null;
+}
+
+function pctChange(today: number, yesterday: number): number | null {
+  return yesterday > 0 ? Math.round(((today - yesterday) / yesterday) * 100) : null;
 }
 
 function money(cents: number | null): string {
@@ -121,7 +135,7 @@ function total(rows: SummaryRow[], key: NumKey): number | null {
 }
 
 /** Today's headline numbers for the locations in scope (display-only sums of what the server returned). */
-function todayTiles(rows: SummaryRow[]): Tile[] {
+function todayTiles(rows: SummaryRow[], changes?: DayChanges): Tile[] {
   const orders = total(rows, 'completed_orders') ?? 0;
   const net = total(rows, 'net_sales_cents');
   const samples = total(rows, 'fulfillment_samples') ?? 0;
@@ -133,9 +147,13 @@ function todayTiles(rows: SummaryRow[]): Tile[] {
   const refundedOrders = total(rows, 'refunded_orders') ?? 0;
   const lowStock = total(rows, 'low_stock_items');
   return [
-    { label: 'Net sales', value: money(net) },
-    { label: 'Orders completed', value: String(orders) },
-    { label: 'Average order', value: net !== null && orders > 0 ? formatCents(Math.round(net / orders)) : '—' },
+    { label: 'Net sales', value: money(net), change: changes?.net },
+    { label: 'Orders completed', value: String(orders), change: changes?.orders },
+    {
+      label: 'Average order',
+      value: net !== null && orders > 0 ? formatCents(Math.round(net / orders)) : '—',
+      change: changes?.average,
+    },
     { label: 'Average prep time', value: samples > 0 ? `${Math.round(minutes / samples)} min` : '—' },
     { label: 'Gross margin', value: money(total(rows, 'gross_margin_cents')) },
     {
@@ -148,17 +166,377 @@ function todayTiles(rows: SummaryRow[]): Tile[] {
   ];
 }
 
-function TodayTiles({ rows }: { rows: SummaryRow[] }) {
+function ChangeNote({ change }: { change: number }) {
+  if (change === 0) return <dd className="text-xs text-slate-700">Same as yesterday</dd>;
+  const up = change > 0;
+  return (
+    <dd className={`text-xs font-semibold ${up ? 'text-green-800' : 'text-emerald-800'}`}>
+      <span aria-hidden="true">{up ? '▲' : '▼'} </span>
+      <span className="sr-only">{up ? 'Up ' : 'Down '}</span>
+      {Math.abs(change)}% vs yesterday
+    </dd>
+  );
+}
+
+function TodayTiles({ rows, changes }: { rows: SummaryRow[]; changes?: DayChanges }) {
   return (
     <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="today-tiles">
-      {todayTiles(rows).map((t) => (
+      {todayTiles(rows, changes).map((t) => (
         <div key={t.label} className="rounded-md bg-paper p-3">
           <dt className="text-xs text-slate-700">{t.label}</dt>
           <dd className="text-xl font-bold text-charcoal">{t.value}</dd>
           {t.note ? <dd className="text-xs text-slate-700">{t.note}</dd> : null}
+          {t.change !== null && t.change !== undefined ? <ChangeNote change={t.change} /> : null}
         </div>
       ))}
     </dl>
+  );
+}
+
+// ---------- Charts (drawn with plain HTML bars; every value comes from get_sales_summary or orders) ----------
+
+const DAY_MS = 86_400_000;
+const daysBefore = (isoDate: string, days: number) =>
+  new Date(Date.parse(`${isoDate}T00:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10);
+const weekday = (isoDate: string) =>
+  new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+const monthName = (isoDate: string) =>
+  new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+
+/** $2.4k style label for chart bars (the tiles and table keep exact cents). */
+function compactMoney(cents: number): string {
+  const dollars = cents / 100;
+  if (dollars >= 1000) return `$${(dollars / 1000).toFixed(1)}k`;
+  return `$${Math.round(dollars)}`;
+}
+
+/** First day of every month from fromIso's month to toIso's month (at most the last 12). */
+function monthStarts(fromIso: string, toIso: string): string[] {
+  let y = Number(fromIso.slice(0, 4));
+  let m = Number(fromIso.slice(5, 7));
+  const ty = Number(toIso.slice(0, 4));
+  const tm = Number(toIso.slice(5, 7));
+  const out: string[] = [];
+  while (y < ty || (y === ty && m <= tm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}-01`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out.slice(-12);
+}
+
+function monthEnd(monthStart: string): string {
+  const y = Number(monthStart.slice(0, 4));
+  const m = Number(monthStart.slice(5, 7));
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+interface Totals {
+  net: number;
+  orders: number;
+}
+
+function sumRows(rows: SummaryRow[]): Totals {
+  return rows.reduce(
+    (a, r) => ({ net: a.net + Number(r.net_sales_cents ?? 0), orders: a.orders + Number(r.completed_orders ?? 0) }),
+    { net: 0, orders: 0 },
+  );
+}
+
+interface ColumnBar {
+  key: string;
+  label: string;
+  value: number;
+  note?: string;
+  highlight?: boolean;
+}
+
+/** Vertical bar chart. Values are shown as text above each bar, so the bars themselves are decorative. */
+function ColumnChart({
+  title,
+  bars,
+  testId,
+  footnote,
+}: {
+  title: string;
+  bars: ColumnBar[];
+  testId: string;
+  footnote?: string;
+}) {
+  const max = Math.max(0, ...bars.map((b) => b.value));
+  return (
+    <figure className="rounded-lg border border-slate-300 bg-white p-4" data-testid={testId}>
+      <figcaption className="text-base font-semibold text-charcoal">{title}</figcaption>
+      <ol className="mt-3 flex h-44 items-end gap-2 border-b border-slate-300">
+        {bars.map((b) => {
+          const pct = max > 0 ? (b.value / max) * 100 : 0;
+          return (
+            <li key={b.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              <span className={`text-xs ${b.highlight ? 'font-bold text-charcoal' : 'text-slate-700'}`}>
+                <span className="sr-only">{b.label}: </span>
+                {compactMoney(b.value)}
+              </span>
+              <div
+                aria-hidden="true"
+                className={`w-full max-w-12 rounded-t ${b.highlight ? 'bg-emerald-800' : 'bg-emerald-300'}`}
+                style={{ height: `${b.value > 0 ? Math.max(pct, 2) : 0}%` }}
+              />
+            </li>
+          );
+        })}
+      </ol>
+      <div aria-hidden="true" className="mt-1 flex gap-2">
+        {bars.map((b) => (
+          <div key={b.key} className="min-w-0 flex-1 text-center text-xs leading-tight text-slate-700">
+            <span className={b.highlight ? 'font-bold text-charcoal' : ''}>{b.label}</span>
+            {b.note ? <span className="block">{b.note}</span> : null}
+          </div>
+        ))}
+      </div>
+      {footnote ? <p className="mt-2 text-xs text-slate-700">{footnote}</p> : null}
+    </figure>
+  );
+}
+
+type ReportDateRange = {
+  first_date: string | null;
+  history_first_date: string | null;
+  history_last_date: string | null;
+  today: string;
+};
+
+/** Net sales per month: the demo's stored history (May–Oct) plus live app sales, same source as the Dashboard's "All data". */
+function MonthlySalesChart({ businessDate, ids, demo }: { businessDate: string; ids?: string[]; demo: boolean }) {
+  const range = useQuery({
+    queryKey: ['report-date-range'],
+    enabled: demo,
+    queryFn: () => callRpc<ReportDateRange>('get_report_date_range', {}),
+  });
+  const source = demo ? 'combined' : 'operational';
+  const first = demo ? (range.data?.first_date ?? null) : daysBefore(businessDate, 180);
+  const months = first ? monthStarts(first, businessDate) : [];
+  const results = useQueries({
+    queries: months.map((start) => {
+      const end = monthEnd(start) < businessDate ? monthEnd(start) : businessDate;
+      return {
+        queryKey: ['sales-summary', start, end, ids?.join(','), source],
+        queryFn: () =>
+          callRpc<SalesSummary>('get_sales_summary', {
+            p_from: start,
+            p_to: end,
+            p_location_ids: ids,
+            p_source: source,
+          }),
+        refetchInterval: 60_000,
+      };
+    }),
+  });
+  if (demo && range.isPending) return <Loading label="Loading monthly sales…" />;
+  if (range.error) return <QueryError error={range.error} onRetry={() => void range.refetch()} />;
+  const failed = results.find((r) => r.error);
+  if (failed?.error) return <QueryError error={failed.error} onRetry={() => void failed.refetch()} />;
+  if (months.length === 0) return null;
+  if (results.some((r) => r.isPending)) return <Loading label="Loading monthly sales…" />;
+  const historyLast = range.data?.history_last_date ?? null;
+  const bars: ColumnBar[] = months.map((start, i) => ({
+    key: start,
+    label: monthName(start),
+    value: sumRows(results[i]?.data?.locations ?? []).net,
+    note: historyLast && start > historyLast ? '(live sales)' : undefined,
+    highlight: i === months.length - 1,
+  }));
+  return (
+    <ColumnChart
+      title="Net sales by month"
+      bars={bars}
+      testId="chart-monthly"
+      footnote={
+        historyLast
+          ? `Through ${historyLast}: stored demo sales history. After that: sales rung up in the app.`
+          : undefined
+      }
+    />
+  );
+}
+
+/** Live net sales for the last 7 business days (today highlighted). Also feeds the tiles' "vs yesterday". */
+function useLastSevenDays(businessDate: string, ids?: string[]) {
+  const dates = Array.from({ length: 7 }, (_, i) => daysBefore(businessDate, 6 - i));
+  const results = useQueries({
+    queries: dates.map((d) => ({
+      queryKey: ['sales-summary', d, d, ids?.join(','), 'operational'],
+      queryFn: () =>
+        callRpc<SalesSummary>('get_sales_summary', {
+          p_from: d,
+          p_to: d,
+          p_location_ids: ids,
+          p_source: 'operational',
+        }),
+      refetchInterval: 60_000,
+    })),
+  });
+  const ready = results.every((r) => r.data);
+  const days = ready ? dates.map((d, i) => ({ date: d, ...sumRows(results[i]!.data!.locations) })) : null;
+  return { dates, days, results };
+}
+
+function changesFrom(days: Array<{ net: number; orders: number }> | null): DayChanges | undefined {
+  if (!days) return undefined;
+  const t = days[6]!;
+  const y = days[5]!;
+  return {
+    net: pctChange(t.net, y.net),
+    orders: pctChange(t.orders, y.orders),
+    average: t.orders > 0 && y.orders > 0 ? pctChange(t.net / t.orders, y.net / y.orders) : null,
+  };
+}
+
+function WeekSalesChart({ week }: { week: ReturnType<typeof useLastSevenDays> }) {
+  const failed = week.results.find((r) => r.error);
+  if (failed?.error) return <QueryError error={failed.error} onRetry={() => void failed.refetch()} />;
+  if (!week.days) return <Loading label="Loading the last 7 days…" />;
+  const bars: ColumnBar[] = week.days.map((d, i) => ({
+    key: d.date,
+    label: i === 6 ? 'Today' : weekday(d.date),
+    value: d.net,
+    highlight: i === 6,
+  }));
+  return (
+    <ColumnChart
+      title="Net sales, last 7 days"
+      bars={bars}
+      testId="chart-week"
+      footnote="Sales rung up in the app (live)."
+    />
+  );
+}
+
+/** Today's net sales at every location, biggest first. Managers see other locations' sales totals only. */
+function LocationSalesChart({ businessDate }: { businessDate: string }) {
+  const summary = useQuery({
+    queryKey: ['sales-summary', businessDate, businessDate, undefined, 'operational'],
+    queryFn: () =>
+      callRpc<SalesSummary>('get_sales_summary', {
+        p_from: businessDate,
+        p_to: businessDate,
+        p_location_ids: undefined,
+        p_source: 'operational',
+      }),
+    refetchInterval: 60_000,
+  });
+  return (
+    <figure className="rounded-lg border border-slate-300 bg-white p-4" data-testid="chart-locations">
+      <figcaption className="text-base font-semibold text-charcoal">Sales by location, today</figcaption>
+      {summary.isPending ? (
+        <Loading />
+      ) : summary.error ? (
+        <QueryError error={summary.error} onRetry={() => void summary.refetch()} />
+      ) : (
+        (() => {
+          const rows = [...summary.data.locations].sort(
+            (a, b) => Number(b.net_sales_cents) - Number(a.net_sales_cents),
+          );
+          const max = Math.max(0, ...rows.map((r) => Number(r.net_sales_cents ?? 0)));
+          return (
+            <ul className="mt-3 flex flex-col gap-3">
+              {rows.map((r) => {
+                const v = Number(r.net_sales_cents ?? 0);
+                return (
+                  <li key={r.location_id} className="text-sm">
+                    <div className="flex justify-between gap-2">
+                      <span>{r.location_name}</span>
+                      <span className="font-semibold">{formatCents(v)}</span>
+                    </div>
+                    <div aria-hidden="true" className="mt-1 h-3 rounded-full bg-emerald-100">
+                      <div
+                        className="h-3 rounded-full bg-emerald-800"
+                        style={{ width: `${max > 0 ? Math.max((v / max) * 100, v > 0 ? 2 : 0) : 0}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          );
+        })()
+      )}
+    </figure>
+  );
+}
+
+interface MealOrder {
+  revision: number;
+  order_lines: Array<{ revision: number; quantity: number | string; items: { name: string } | null }>;
+}
+
+/** The 5 meals sold most today (completed orders, by quantity), from the live orders table. */
+function TopMealsChart({
+  businessDate,
+  locationId,
+  isOwner,
+}: {
+  businessDate: string;
+  locationId: string;
+  isOwner: boolean;
+}) {
+  const meals = useQuery({
+    queryKey: ['top-meals', businessDate, isOwner ? 'all' : locationId],
+    queryFn: async () => {
+      let q = supabase
+        .from('orders')
+        .select('revision, order_lines(revision, quantity, items!order_lines_item_id_is_sellable_fkey(name))')
+        .eq('status', 'completed')
+        .eq('completed_business_date', businessDate);
+      if (!isOwner) q = q.eq('location_id', locationId);
+      const { data, error } = await q.limit(1000);
+      if (error) throw error;
+      const counts = new Map<string, number>();
+      for (const o of data as unknown as MealOrder[]) {
+        for (const l of o.order_lines) {
+          if (l.revision !== o.revision || !l.items) continue;
+          counts.set(l.items.name, (counts.get(l.items.name) ?? 0) + Number(l.quantity));
+        }
+      }
+      return [...counts.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 5)
+        .map(([name, qty]) => ({ name, qty }));
+    },
+    refetchInterval: 60_000,
+  });
+  return (
+    <figure className="rounded-lg border border-slate-300 bg-white p-4" data-testid="chart-top-meals">
+      <figcaption className="text-base font-semibold text-charcoal">Top meals today</figcaption>
+      {meals.isPending ? (
+        <Loading />
+      ) : meals.error ? (
+        <QueryError error={meals.error} onRetry={() => void meals.refetch()} />
+      ) : meals.data.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-700">No completed orders yet today. Ring up a sale and it shows here.</p>
+      ) : (
+        <ol className="mt-3 flex flex-col gap-3">
+          {meals.data.map((m, i) => (
+            <li key={m.name} className="text-sm">
+              <div className="flex justify-between gap-2">
+                <span>
+                  {i + 1}. {m.name}
+                </span>
+                <span className="font-semibold">{m.qty} sold</span>
+              </div>
+              <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-emerald-100">
+                <div
+                  className="h-2 rounded-full bg-emerald-600"
+                  style={{ width: `${(m.qty / meals.data[0]!.qty) * 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </figure>
   );
 }
 
@@ -179,12 +557,15 @@ function TodaySummaryCard({
   businessDate,
   locationId,
   isOwner,
+  demo,
 }: {
   businessDate: string;
   locationId: string;
   isOwner: boolean;
+  demo: boolean;
 }) {
   const ids = isOwner ? undefined : [locationId];
+  const week = useLastSevenDays(businessDate, ids);
   const summary = useQuery({
     queryKey: ['sales-summary', businessDate, businessDate, ids?.join(','), 'operational'],
     queryFn: () =>
@@ -221,7 +602,18 @@ function TodaySummaryCard({
           {summary.data.locations.length === 0 ? (
             <Empty>No locations in scope.</Empty>
           ) : (
-            <TodayTiles rows={summary.data.locations} />
+            <TodayTiles rows={summary.data.locations} changes={changesFrom(week.days)} />
+          )}
+          <div className="mt-4 flex flex-col gap-4" data-testid="overview-charts">
+            <MonthlySalesChart businessDate={businessDate} ids={ids} demo={demo} />
+            <WeekSalesChart week={week} />
+            <div className="grid gap-4 md:grid-cols-2">
+              <LocationSalesChart businessDate={businessDate} />
+              <TopMealsChart businessDate={businessDate} locationId={locationId} isOwner={isOwner} />
+            </div>
+          </div>
+          {summary.data.locations.length === 0 ? null : (
+            <h3 className="mt-4 text-base font-semibold text-charcoal">Today’s sales by location</h3>
           )}
           {summary.data.locations.length === 0 ? null : (
             <ScrollRegion label="Today’s sales by location">
@@ -374,6 +766,7 @@ export function OverviewPage() {
           businessDate={context.business_date}
           locationId={selectedLocation.location_id}
           isOwner={Boolean(context.is_owner)}
+          demo={context.data_mode === 'demo'}
         />
       ) : null}
 
