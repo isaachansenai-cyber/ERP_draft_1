@@ -13,6 +13,15 @@ describe('AC30 secret scanner', () => {
     expect(findSecrets(`key=${jwt('anon')}`)).toEqual([]);
   });
 
+  it('flags Anthropic API keys anywhere and the key variable name in the bundle (ADR 0050)', () => {
+    const fakeKey = ['sk', 'ant', 'api03', 'A'.repeat(40)].join('-'); // built at runtime so this file stays clean
+    expect(findSecrets(`ANTHROPIC_API_KEY=${fakeKey}`)).toContain('Anthropic API key (sk-ant-…)');
+    expect(findSecrets("Deno.env.get('ANTHROPIC_API_KEY')")).toEqual([]);
+    expect(findSecrets('ANTHROPIC_API_KEY', { bundle: true })).toContain(
+      'server-only variable name in the production bundle',
+    );
+  });
+
   it('flags secret keys, inline database passwords and password literals', () => {
     expect(findSecrets(['sb', 'secret', 'A1b2C3d4E5f6G7'].join('_'))).toHaveLength(1);
     expect(findSecrets(`postgresql://postgres:${'hunter2'}@db.host/postgres`)).toHaveLength(1);
