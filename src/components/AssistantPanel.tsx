@@ -57,6 +57,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   unauthorized: 'The assistant is for managers and the owner.',
   not_configured:
     'The assistant is not set up on this database yet: the owner must add the Claude API key to the Supabase project (see the README).',
+  key_rejected:
+    'Claude rejected the API key stored in Supabase. The owner must replace ANTHROPIC_API_KEY with a valid key from the Claude Console (API keys page; it starts with sk-ant-api).',
   busy: 'The assistant is busy right now. Wait a moment and ask again.',
   upstream_error: 'Claude could not answer right now. Try again in a moment.',
   internal_error: 'The assistant hit an unexpected error. Try again.',
