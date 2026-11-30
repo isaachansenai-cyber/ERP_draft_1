@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { to: '/serve', label: 'What can we serve', end: false },
   { to: '/staff', label: 'Staff time', end: false },
   { to: '/labels', label: 'Labels', end: false, managersOnly: true },
+  { to: '/assistant', label: 'Ask the ERP', end: false, managersOnly: true },
   { to: '/settings', label: 'Settings & setup', end: false, managersOnly: true },
 ];
 

@@ -11,6 +11,7 @@ const CatalogPage = lazy(() => import('./pages/CatalogPage').then((m) => ({ defa
 const CustomerInvoicesPage = lazy(() =>
   import('./pages/CustomerInvoicesPage').then((m) => ({ default: m.CustomerInvoicesPage })),
 );
+const AssistantPage = lazy(() => import('./pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const InventoryPage = lazy(() => import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage })));
 const InvoicesPage = lazy(() => import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })));
@@ -112,6 +113,14 @@ export function App() {
           <Route path="serve" element={<ServePage />} />
           <Route path="staff" element={<StaffPage />} />
           <Route path="staff/:tab" element={<StaffPage />} />
+          <Route
+            path="assistant"
+            element={
+              <ManagersOnly>
+                <AssistantPage />
+              </ManagersOnly>
+            }
+          />
           <Route
             path="labels"
             element={

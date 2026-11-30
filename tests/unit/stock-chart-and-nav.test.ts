@@ -77,6 +77,7 @@ describe('navigation by role (ADR 0033)', () => {
       expect(labels(role)).toContain('Customer invoices');
       expect(labels(role)).toContain('Labels');
       expect(labels(role)).toContain('Settings & setup');
+      expect(labels(role)).toContain('Ask the ERP');
       expect(labels(role)).not.toContain('Waste reports');
     }
   });
