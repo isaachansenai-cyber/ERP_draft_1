@@ -27,7 +27,7 @@ export function Button({
 type Tone = 'info' | 'success' | 'warning' | 'error';
 const TONES: Record<Tone, string> = {
   info: 'border-sky-700 bg-sky-50 text-sky-950',
-  success: 'border-emerald-700 bg-emerald-50 text-emerald-950',
+  success: 'border-green-700 bg-green-50 text-green-950',
   warning: 'border-amber-600 bg-amber-50 text-amber-950',
   error: 'border-red-700 bg-red-50 text-red-950',
 };
@@ -51,7 +51,7 @@ export function Badge({
 }) {
   const cls = {
     neutral: 'bg-slate-200 text-slate-900',
-    good: 'bg-emerald-100 text-emerald-900 ring-1 ring-emerald-700',
+    good: 'bg-green-100 text-green-900 ring-1 ring-green-700',
     warn: 'bg-amber-100 text-amber-950 ring-1 ring-amber-600',
     bad: 'bg-red-100 text-red-900 ring-1 ring-red-700',
   }[tone];
