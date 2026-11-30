@@ -542,3 +542,10 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - typecheck, lint, prettier and `test:unit` clean (4 new);
   - a manual run of `FormScanButton` in real Chromium at phone size with the fake camera: line picker for two lots, scans of 1200 then 15.5 added to 1215.5, and focus returned to the line;
   - `tests/e2e/manager-camera.spec.ts` (2 tests, real local database) runs in CI.
+
+## Phone camera scanning, session 5 of 5: handover (2026-11-30)
+
+- The scanner now says on screen that the picture is read on the device only and nothing is recorded, stored or sent (unit test added).
+- axe (WCAG 2.1 A/AA) on the camera screen and both confirm steps (POS, count with line picker): no serious or critical findings (real Chromium, 390 × 844, fake camera).
+- Real-phone checklist for the operator: `docs/ops/phone-scanning-checklist.md` (iPhone Safari + Android Chrome).
+- README, ADR 0052 (with known limits) and the acceptance checklist notes are updated. The real-phone run is still to do, and is marked as such.

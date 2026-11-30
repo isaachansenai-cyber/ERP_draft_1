@@ -43,6 +43,14 @@
   - Use-by dates, lots and costs are still typed on the form; the confirm step reminds when a use-by date is required.
   - Focus returns to the last line filled. Nothing is posted by scanning.
   - Operator default (session 4): add rather than replace; receive in packs.
+- **Handover (session 5).**
+  - The scanner states on screen that the picture is read on the device only and nothing is recorded, stored or sent.
+  - axe (WCAG 2.1 A/AA) finds no serious or critical issue on the camera screen, the POS confirm step or the count confirm step with its line picker (real Chromium, phone size, fake camera).
+  - Real-phone checklist: `docs/ops/phone-scanning-checklist.md`, for one iPhone (Safari) and one Android phone (Chrome).
+- **Known limits.**
+  - Not yet tried on a physical phone: automated tests use Chromium's simulated camera and synthetic labels.
+  - Safari on iPhone has no built-in barcode detector and usually no flashlight control in the browser, so iPhones always use zxing and show no light button. Vibration on a scan works on Android only.
+  - A label far from the camera (bars under about 2 px in the decoded frame) or under strong glare will not read; staff move closer or type the code.
 - **Tests.**
   - `tests/unit/scanner.test.ts`: decoder, camera errors, repeat guard.
   - `tests/unit/camera-scanner.test.tsx`: component lifecycle with a fake camera, and the confirm step.
