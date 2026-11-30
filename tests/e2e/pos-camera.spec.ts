@@ -67,7 +67,7 @@ test('an employee scans, confirms a quantity and accepts the order as usual', as
 
   // Back to the camera; the label still in view does not open another confirm step.
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByTestId('camera-scanner-status')).toContainText('Hold the item label');
+  await expect(page.getByTestId('camera-scanner-status')).toContainText('Hold one label inside the box');
   await page.waitForTimeout(2000);
   await expect(confirm).toHaveCount(0);
 
