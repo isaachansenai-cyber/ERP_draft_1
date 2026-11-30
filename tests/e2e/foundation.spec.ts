@@ -20,10 +20,9 @@ async function signIn(page: Page, employeeId: string) {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 }
 
-test('unauthenticated deep links show only the sign-in page, with the server data-mode banner', async ({ page }) => {
+test('unauthenticated deep links show only the sign-in page', async ({ page }) => {
   await page.goto('./#/settings/staff');
   await expect(page).toHaveURL(/#\/login$/);
-  await expect(page.getByTestId('data-mode-banner')).toHaveText('DEMO — synthetic data');
   await expect(page.getByText('Demo Owner')).toHaveCount(0);
 });
 

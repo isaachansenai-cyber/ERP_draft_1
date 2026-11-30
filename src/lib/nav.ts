@@ -11,7 +11,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Overview', end: true },
-  { to: '/dashboard', label: 'Dashboard', end: false, managersOnly: true },
+  { to: '/dashboard', label: 'Financial Dashboard', end: false, managersOnly: true },
   { to: '/pos', label: 'POS', end: false },
   { to: '/kitchen', label: 'Kitchen', end: false },
   { to: '/inventory', label: 'Inventory', end: false, employee: { to: '/inventory/waste', label: 'Waste reports' } },

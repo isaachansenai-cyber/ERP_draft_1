@@ -61,7 +61,7 @@ export function DashboardPage() {
   return (
     <section aria-labelledby="dashboard-heading" className="flex flex-col gap-4">
       <h1 id="dashboard-heading" className="text-2xl font-bold">
-        Dashboard
+        Financial Dashboard
       </h1>
       <nav aria-label="Dashboard sections" className="flex flex-wrap gap-2">
         {TABS.map((t) => (

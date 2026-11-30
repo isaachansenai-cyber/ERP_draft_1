@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { sessionEndedNoticePending, useAuth } from '../auth/AuthContext';
-import { DataModeBanner, OfflineBanner } from '../components/AppShell';
+import { OfflineBanner } from '../components/AppShell';
 import { Button, Field, inputClass, Notice } from '../components/ui';
 import { callRpc } from '../lib/rpc';
 import { configError, supabase } from '../lib/supabase';
@@ -45,7 +45,6 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <DataModeBanner mode={mode.data?.data_mode} />
       <OfflineBanner />
       <main className="mx-auto mt-16 max-w-md rounded-lg border border-slate-300 bg-white p-6 shadow-sm">
         <h1 className="text-2xl font-bold">{mode.data?.company_name ?? 'Meats Around the World'}</h1>

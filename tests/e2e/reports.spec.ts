@@ -90,7 +90,7 @@ test('a manager’s CSV export equals the screen; other locations show only allo
 
 test('employees get no dashboard and no export (ADR 0033)', async ({ page }) => {
   await signIn(page, 'DEMO-LOC-PRO-EMP-1');
-  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Financial Dashboard' })).toHaveCount(0);
   await page.goto('./#/dashboard');
   await expect(page.getByText('This screen is for managers and the owner.')).toBeVisible();
   await expect(page.getByTestId('report-scope')).toHaveCount(0);
