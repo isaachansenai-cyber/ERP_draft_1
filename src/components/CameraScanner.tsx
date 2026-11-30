@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CAMERA_PROBLEM_MESSAGES,
   cameraAvailability,
@@ -137,7 +138,8 @@ export function CameraScanner({
 
   const problem = status !== 'starting' && status !== 'scanning' ? status : null;
 
-  return (
+  // Rendered at the end of <body>, outside any page form or stacking context.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -210,6 +212,7 @@ export function CameraScanner({
           <div className="absolute inset-0 flex items-end justify-center sm:items-center">{children}</div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

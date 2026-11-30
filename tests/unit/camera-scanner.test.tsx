@@ -188,6 +188,19 @@ describe('ScanConfirmSheet', () => {
     expect(onConfirm).toHaveBeenCalledWith('4');
   });
 
+  it('confirming never submits the page form it sits in (receiving, counts)', () => {
+    const pageSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    const onConfirm = vi.fn();
+    render(
+      <form onSubmit={pageSubmit}>
+        <ScanConfirmSheet title="Carrots" code="ING-007" onConfirm={onConfirm} onCancel={vi.fn()} />
+      </form>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onConfirm).toHaveBeenCalledWith('1');
+    expect(pageSubmit).not.toHaveBeenCalled();
+  });
+
   it('explains a code it cannot use and offers to scan again; Esc cancels', () => {
     const onCancel = vi.fn();
     render(

@@ -77,6 +77,9 @@ export function ScanConfirmSheet({
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    // This form is often inside a page form (receiving, counts): React bubbles
+    // submit events up the component tree, which would post that page form.
+    e.stopPropagation();
     setTouched(true);
     if (parsed !== null) onConfirm(parsed);
   }
