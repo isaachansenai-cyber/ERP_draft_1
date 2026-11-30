@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 import { Button, Loading, QueryError } from './ui';
 
 export const INVOICE_SELECT =
-  'order_id, order_number, pickup_code, pickup_name, status, revision, accepted_at, completed_at, discount_percent, gross_cents, discount_cents, tax_cents, total_cents, order_lines(revision, line_no, quantity, unit_price_cents, gross_cents, discount_cents, items!order_lines_item_id_is_sellable_fkey(name)), tenders(method, amount_cents, recorded_at), refunds(refund_number, method, amount_cents, recorded_at)';
+  'order_id, order_number, pickup_code, pickup_name, note, status, revision, accepted_at, completed_at, discount_percent, gross_cents, discount_cents, tax_cents, total_cents, order_lines(revision, line_no, quantity, unit_price_cents, gross_cents, discount_cents, items!order_lines_item_id_is_sellable_fkey(name)), tenders(method, amount_cents, recorded_at), refunds(refund_number, method, amount_cents, recorded_at)';
 
 const METHOD_LABEL: Record<string, string> = {
   cash: 'Cash',
@@ -31,6 +31,7 @@ export interface Invoice {
   order_number: string;
   pickup_code: string;
   pickup_name: string | null;
+  note: string | null;
   status: string;
   revision: number;
   accepted_at: string;
@@ -101,6 +102,7 @@ export function Receipt({ o, locationName }: { o: Invoice; locationName: string 
         </p>
         <p>{formatDateTime(o.completed_at ?? o.accepted_at)}</p>
         {o.pickup_name ? <p>Customer: {o.pickup_name}</p> : null}
+        {o.note ? <p className="b font-bold">{o.note}</p> : null}
         <hr className="my-2 border-dashed border-slate-400" />
         <table className="w-full">
           <tbody>
