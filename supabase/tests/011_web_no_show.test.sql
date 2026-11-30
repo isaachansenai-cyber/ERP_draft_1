@@ -6,7 +6,7 @@ set search_path = public, extensions;
 
 select plan(5);
 
-select is(public.get_schema_version(), 29, 'schema version is the latest migration');
+select ok(public.get_schema_version() >= 29, 'schema version includes 0029 (012 checks the latest)');
 select is((select applies_to from public.reason_codes where code = 'NO_SHOW'), array['cancellation']::text[],
   'NO_SHOW is a cancellation reason');
 select ok(has_function_privilege('authenticated', 'public.cancel_uncollected_web_orders(uuid, text)', 'execute'),
