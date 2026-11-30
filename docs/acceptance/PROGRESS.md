@@ -488,3 +488,9 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
 - **History by default (migration 0031):** in the demo, the Financial Dashboard and Planning open on operational + synthetic history ("All data"), with operational-only and history-only options. Read side only: nothing is copied into operational tables.
 - **Acceptance impact:** AC02 (pilot segregation) and the gate checks keep passing through the pilot test suites, but the product no longer ships a pilot. Treat AC02 and the pilot parts of AC34 as not applicable to the shipped app.
 - **Evidence:** typecheck, lint, prettier and `test:unit` (100) pass locally. The database, integration and e2e suites (including the new `013_demo_history_by_default` pgTAP file and `demo-history-default` integration test) run in CI because this environment has no Docker.
+
+## "Ask the ERP" assistant (operator request, 2026-11-30)
+
+- Read-only Claude Haiku assistant for managers and the owner (ADR 0050): Edge Function `erp-assistant`, screen `#/assistant`, session-only chat.
+- Tools are the existing `STABLE` read functions plus a validated select-only table lookup, all run with the user's own token (RLS and role checks unchanged).
+- Evidence: typecheck, lint, prettier, `test:unit` (113, incl. 12 assistant tests and the new key check in the secret scanner), build + secret scan pass locally. The demo integration test and the e2e spec run in CI (no Docker here). The real Claude API is not called in tests; the function needs its `ANTHROPIC_API_KEY` secret and a deploy on the hosted project (operator, README §6).

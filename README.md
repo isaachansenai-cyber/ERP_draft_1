@@ -66,6 +66,7 @@ Acceptance checklist today: **33 PASS, 1 PARTIAL** (AC30: the live GitHub Pages 
 | `#/staff/schedule` | managers | Create draft shifts (Denver times), publish, change times (reason needed once published), cancel with a reason. |
 | `#/staff/time` | managers | Hours per staff member per local business date, open-entry exceptions, entries with breaks and correction history; **Correct…** with a mandatory reason. |
 | `#/labels` | managers, owner | Code 128 labels for every item (readable ID, name, base unit), category filter, **Print**, and a scanner test field. |
+| `#/assistant` | managers, owner | **Ask the ERP** (ADR 0050): read-only questions in plain English, answered by Claude Haiku from the ERP's own read functions with the user's permissions. Session-only chat. |
 | `#/settings/taxes-prices` | owner (tax), managers (prices) | Effective-dated tax rates and menu prices. Past values can never be rewritten. |
 | `#/settings/return-policy` | managers view, owner edits | Retail return window and whether unopened shelf-stable returns may go back into stock |
 | `#/settings/staff` | owner (managers view) | Staff records, link invited sign-in accounts, grant/revoke roles |
@@ -275,7 +276,21 @@ VITE_BASE_PATH=/ERP_draft_1/ VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... np
 npm run test:secrets -- --require-dist
 ```
 
-Publish `dist/` to GitHub Pages, ideally with the included manual-only workflow (`.github/workflows/pages.yml`: choose `demo` or `pilot`; it runs the secret scan before publishing). Hash routing means refreshes and deep links need no rewrite rules. `.github/workflows/ci.yml` runs every check on pull requests. Deployment is an operator action and **has not been performed**. See [`docs/ops/deployment.md`](docs/ops/deployment.md).
+Publish `dist/` to GitHub Pages, ideally with the included manual-only workflow (`.github/workflows/pages.yml`, demo only; it runs the secret scan before publishing). Hash routing means refreshes and deep links need no rewrite rules. `.github/workflows/ci.yml` runs every check on pull requests. Deployment is an operator action and **has not been performed**. See [`docs/ops/deployment.md`](docs/ops/deployment.md).
+
+### ERP assistant ("Ask the ERP", ADR 0050)
+
+The assistant is a Supabase Edge Function (`supabase/functions/erp-assistant/`). The Claude API key is a **function secret**; it is never committed, never sent to the browser and never put in a `VITE_*` variable. One-time setup for the hosted demo project (operator, from a machine logged in with `npx supabase login`):
+
+```bash
+npx supabase secrets set ANTHROPIC_API_KEY=<key from the Claude Console> --project-ref <demo project ref>
+```
+
+```bash
+npx supabase functions deploy erp-assistant --project-ref <demo project ref>
+```
+
+Use an API key from the Claude Console (platform.claude.com → API keys); a claude.ai chat subscription cannot be used by an app. Usage is billed to that Console account (Claude Haiku 5.5: $0.10 / $0.50 per million input / output tokens, roughly $0.002–0.005 per question). Set a monthly spend limit in the Console. Locally: `npx supabase functions serve erp-assistant --env-file supabase/functions/.env.local` with `ANTHROPIC_API_KEY=...` in that gitignored file. Without the secret the screen says the assistant is not set up.
 
 ---
 
