@@ -24,7 +24,14 @@
   3. Phone-friendly POS layout.
   4. Receiving and stock counts.
   5. Real-phone checklist, docs and pull request.
+- **POS (session 2).**
+  - "Scan with camera" sits next to the code box.
+  - `src/lib/posScan.ts` decides the outcome with the menu buttons' rules: a sellable dish or retail item opens the confirm step (price, available now, the limiting ingredient, how many are already in the order). An ingredient, unknown code, switched-off item, item with no price or item sold out right now is explained instead.
+  - Confirming adds the quantity to the unsent draft; the order is accepted as before, and the server still checks stock and prices.
+  - Esc closes the confirm step first, then the camera; focus returns to the code box.
 - **Tests.**
   - `tests/unit/scanner.test.ts`: decoder, camera errors, repeat guard.
   - `tests/unit/camera-scanner.test.tsx`: component lifecycle with a fake camera, and the confirm step.
-  - `scripts/test/make-barcode-video.mjs` writes a label video for Chromium's fake camera. Session 1 used it to check the full pipeline in real Chromium (FG-003 read in about 0.25 s through zxing). Session 2 adds it to the committed browser tests.
+  - `scripts/test/make-barcode-video.mjs` writes a label video for Chromium's fake camera. Session 1 used it to check the full pipeline in real Chromium (FG-003 read in about 0.25 s through zxing).
+  - `tests/unit/pos-scan.test.ts`: POS scan outcomes.
+  - `tests/e2e/pos-camera.spec.ts`: Chromium's fake camera plays an FG-001 or ING-001 label. Covers scan → confirm 2 → close → accept, with the order line checked in the database; Cancel/Esc adds nothing; an ingredient is explained and nothing is added.

@@ -509,3 +509,11 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - typecheck, lint and prettier clean; `test:unit` 132 passed (19 new: 10 decoder/camera, 9 component);
   - a manual real-Chromium run with the fake camera read FG-003 in about 0.25 s, confirmed a quantity, did not re-scan the label still in view, and closed on Esc.
 - Vitest's unit project now uses React's automatic JSX runtime, so component tests can render `.tsx`.
+
+## Phone camera scanning, session 2 of 5: POS scan-then-confirm (2026-11-30)
+
+- "Scan with camera" on the POS (ADR 0052): each scan opens a confirm step with the item, price, availability, the limiting ingredient, what is already in the order, and a quantity. Unsellable scans are explained (ingredient, unknown, switched off, no price, sold out). Confirmed quantities go into the unsent draft; the order is accepted as before.
+- Evidence:
+  - typecheck, lint, prettier and `test:unit` clean (3 new POS scan tests);
+  - a manual run of the built app in Chromium at phone size (390 px), with the fake camera and a mocked backend, scanned FG-001, confirmed 2, did not re-open for the label still in view, and showed "Added 2 × Brazilian Chicken Strogonoff" with the right total;
+  - `tests/e2e/pos-camera.spec.ts` (3 tests, real local database) runs in CI.
