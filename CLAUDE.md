@@ -46,6 +46,7 @@ Cite PRD sections as `PRD §N`. If this file and the PRD disagree, this file win
 | D12 | **Public pickup website** (scope change, 2026-11-26) | Customer self-ordering **for pickup only** is in scope through a separate public app under `/site` (ADR 0040, `docs/website/BUILD_PLAN.md`). Visitors do not sign in: they call only `public.web_*` functions with the public anon key and read no tables. Web orders go through the same acceptance core as the POS (`channel = 'web'`, system actor `EMP-WEB`). No card fields and no e-mail: demo records a `SIMULATED` tender; the pilot shows "Pay at pickup" and staff record the payment at handover. Gated per location by `web_ordering_enabled`. Customer logins, delivery and real payments stay out of scope. |
 | D13 | **Demo only** (scope change, 2026-11-30) | The app runs only on the demo database (ADR 0049). There is no separate pilot version: the Pilot setup screen is removed, the pilot runbook is retired, and the GitHub Pages workflow targets demo only. A freshly migrated database still starts in the internal `pilot` state until `init-demo-database.ts` switches it, and the test suites rely on that state, so the server-side pilot rules (gates, `MANUAL_EXTERNAL`, synthetic-data guards) stay in place as test infrastructure; do not build new pilot features. Reports and planning default to **combined** data in the demo: operational records plus the synthetic `historical_sales_*` history, read side only (the history is never copied into operational tables). Each screen keeps a selector for operational-only or history-only. |
 | D14 | **Header** (2026-11-30) | No data-mode banner. The title row (company name, location, user and role, sign out) sits on a neutral slate band. The Dashboard tab is called **Financial Dashboard** (ADR 0048). |
+| D15 | **Phone camera scanning** (scope change, 2026-11-30) | Camera scanning of the Code 128 item labels is in scope (ADR 0052), replacing the PRD's deferral. Scope: the **POS** for everyone with POS access, and **receiving and stock counts** for managers (unchanged roles). Each scan opens a **confirm step** (item + quantity) before anything is added; the scan only fills the screen, and every posting RPC validates as before. Decoding runs on the device (the browser's built-in barcode detector where it reads Code 128, otherwise `@zxing/library`, loaded only when the camera opens); no image is stored or sent. The camera stops when the scanner closes, the screen changes or the page is hidden. Typing a code and keyboard-wedge scanners keep working. The POS order flow must also work on a phone (360-430 px). Built in five sessions; see ADR 0052. |
 
 ---
 
@@ -57,7 +58,7 @@ Cite PRD sections as `PRD §N`. If this file and the PRD disagree, this file win
 | Data fetching | `@supabase/supabase-js` v2 and TanStack Query. Writes go only through `supabase.rpc(...)`. The frontend never runs raw `insert`/`update`/`delete` on operational tables, and RLS denies it anyway. |
 | Validation | Zod schemas mirror the RPC inputs for client-side UX only. The server validates again. |
 | Styling | Tailwind CSS. Touch targets ≥ 44 CSS px, visible focus rings, and status shown as text plus color. |
-| Barcodes | `jsbarcode` (Code 128, SVG). Print stylesheet via `@media print`. |
+| Barcodes | `jsbarcode` (Code 128, SVG). Print stylesheet via `@media print`. Camera decoding (D15): the browser `BarcodeDetector` where it supports Code 128, else `@zxing/library` (lazy-loaded). |
 | Decimal math (client display only) | `decimal.js`. RPCs return quantities and unit costs as **text** wherever exact precision matters. Never parse them into JS floats for arithmetic. |
 | Backend | Supabase Auth, Postgres 15+, RLS, PL/pgSQL RPCs, Realtime (kitchen refresh only). No Edge Functions unless the operator approves. No Next.js, no Python server. |
 | Migrations | Supabase CLI (`npx supabase`, pinned as a devDependency). Versioned SQL files in `supabase/migrations/`. Never edit an applied migration; add a new one instead. |
@@ -251,7 +252,7 @@ The gates below still exist in the database (pre-confirmed in demo) and in the p
   - never shows success before the RPC returns.
 - **When offline**, posting buttons are disabled and a banner says "No connection — nothing was saved." The POS cart draft persists locally, labeled "Unsent draft", and is never shown as an accepted order.
 - **POS:**
-  - The barcode or keyboard-wedge input field is always focusable.
+  - The barcode or keyboard-wedge input field is always focusable. Phone camera scanning (D15) opens a scan-then-confirm step and never adds a line without confirmation.
   - Scanning an `ING-*` code shows "Ingredient — not sellable" and does not add a line (AC28).
   - Quantities are whole numbers ≥ 1.
   - Availability comes from the server.
@@ -334,4 +335,4 @@ Work in this order. At the end of each milestone, update `docs/acceptance/Accept
 
 ## 13. Explicitly out of scope (PRD §19)
 
-Payroll, wages and taxes; general ledger and accounts receivable; bank and payment integrations; customer logins and any customer self-ordering beyond the pickup website in D12; table management; loyalty and marketing; maintenance; batch or prepared-food stock; substitutions, modifiers and nested recipes; autonomous supplier ordering or e-mail; camera scanning; offline sync; multi-currency; tips and split tenders; cash-drawer reconciliation; delivery marketplaces; partial fulfillment and item-level post-start cancellation. Exact coverage of the 12-item grading rubric is **unverified** because the rubric text was not supplied, so do not claim it.
+Payroll, wages and taxes; general ledger and accounts receivable; bank and payment integrations; customer logins and any customer self-ordering beyond the pickup website in D12; table management; loyalty and marketing; maintenance; batch or prepared-food stock; substitutions, modifiers and nested recipes; autonomous supplier ordering or e-mail; offline sync; multi-currency; tips and split tenders; cash-drawer reconciliation; delivery marketplaces; partial fulfillment and item-level post-start cancellation. Exact coverage of the 12-item grading rubric is **unverified** because the rubric text was not supplied, so do not claim it.

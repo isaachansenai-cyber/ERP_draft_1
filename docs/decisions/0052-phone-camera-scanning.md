@@ -1,0 +1,30 @@
+# ADR 0052: Phone camera scanning of item labels
+
+**Status:** accepted (2026-11-30, operator direction; CLAUDE.md D15 replaces the PRD's deferral of camera scanning)
+
+- **Scope.** Staff can scan the Code 128 item labels with a phone camera:
+  - on the **POS**, for everyone with POS access;
+  - in **receiving and stock counts**, for managers (roles unchanged).
+  - The POS order flow must also work on a phone.
+  - Typing a code and keyboard-wedge scanners keep working.
+- **Scan, then confirm.** Every scan opens a confirm step (item details + quantity, Add/Cancel). Nothing is added without it. Codes that can't be used (unknown, an ingredient at the POS, switched off) get an explanation and "Scan again". Quantities are validated and returned as text.
+- **Decoding on the device; nothing stored or sent.**
+  - Engine: the browser's `BarcodeDetector` where it reads Code 128 (e.g. Chrome on Android), else `@zxing/library` 0.23.0 (e.g. Safari on iPhone). The library is a separate chunk loaded only when the camera opens.
+  - zxing alone misses narrow bars once the image is slightly blurred. A second attempt on a locally binarized image (each pixel against the midpoint of its row neighbours) reads them. The Code 128 check digit keeps either attempt from returning a wrong code.
+  - Measured on synthetic labels: every one of the 47 labels; bars from about 2–6 px; blur; contrast down to 90/170; noise of ±25; nothing returned for blank or noise-only images (`tests/unit/scanner.test.ts`).
+- **Camera hygiene.**
+  - Rear camera, video only.
+  - The camera stops when the scanner closes, on Esc, when the screen changes, and when the page is hidden (phone locked or app switched). A stream that arrives after the scanner closed is stopped at once.
+  - The same label kept in view scans once, also after the confirm step.
+  - A flashlight button appears only when the camera has a light.
+  - Blocked, missing, busy or unsupported cameras, and non-https pages, show what to do instead (type the code).
+- **Built in five sessions:**
+  1. Scanner foundation (this ADR's code, no visible change yet).
+  2. POS scan-then-confirm.
+  3. Phone-friendly POS layout.
+  4. Receiving and stock counts.
+  5. Real-phone checklist, docs and pull request.
+- **Tests.**
+  - `tests/unit/scanner.test.ts`: decoder, camera errors, repeat guard.
+  - `tests/unit/camera-scanner.test.tsx`: component lifecycle with a fake camera, and the confirm step.
+  - `scripts/test/make-barcode-video.mjs` writes a label video for Chromium's fake camera. Session 1 used it to check the full pipeline in real Chromium (FG-003 read in about 0.25 s through zxing). Session 2 adds it to the committed browser tests.
