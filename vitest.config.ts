@@ -6,6 +6,8 @@ export default defineConfig({
     fileParallelism: false,
     projects: [
       {
+        // React's automatic JSX runtime, as in the app build (component tests render .tsx).
+        esbuild: { jsx: 'automatic' },
         test: {
           name: 'unit',
           include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],
