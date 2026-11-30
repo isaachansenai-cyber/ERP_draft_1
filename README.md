@@ -280,14 +280,14 @@ Publish `dist/` to GitHub Pages, ideally with the included manual-only workflow 
 
 ### ERP assistant ("Ask the ERP", ADR 0050)
 
-The assistant is a Supabase Edge Function (`supabase/functions/erp-assistant/`). The Claude API key is a **function secret**; it is never committed, never sent to the browser and never put in a `VITE_*` variable. One-time setup for the hosted demo project (operator, from a machine logged in with `npx supabase login`):
+The assistant is a Supabase Edge Function (`supabase/functions/erp-assistant/`). The Claude API key is a **function secret**; it is never committed, never sent to the browser and never put in a `VITE_*` variable. One-time setup for the hosted demo project (operator, from the repository's top folder on a machine logged in with `npx supabase login`; `--use-api` builds the function on Supabase's servers, so Docker is not needed; the function checks the caller's role itself, hence `--no-verify-jwt`, matching `supabase/config.toml`):
 
 ```bash
 npx supabase secrets set ANTHROPIC_API_KEY=<key from the Claude Console> --project-ref <demo project ref>
 ```
 
 ```bash
-npx supabase functions deploy erp-assistant --project-ref <demo project ref>
+npx supabase functions deploy erp-assistant --use-api --no-verify-jwt --project-ref <demo project ref>
 ```
 
 Use an API key from the Claude Console (platform.claude.com → API keys); a claude.ai chat subscription cannot be used by an app. Usage is billed to that Console account (Claude Haiku 5.5: $0.10 / $0.50 per million input / output tokens, roughly $0.002–0.005 per question). Set a monthly spend limit in the Console. Locally: `npx supabase functions serve erp-assistant --env-file supabase/functions/.env.local` with `ANTHROPIC_API_KEY=...` in that gitignored file. Without the secret the screen says the assistant is not set up.
