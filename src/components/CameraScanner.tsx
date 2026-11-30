@@ -174,6 +174,9 @@ export function CameraScanner({
           Close camera
         </button>
       </div>
+      <p className="px-4 pb-2 text-xs text-slate-300" data-testid="camera-privacy">
+        The picture is read on this device only. Nothing is recorded, stored or sent.
+      </p>
 
       <div className="relative flex-1 overflow-hidden">
         <video

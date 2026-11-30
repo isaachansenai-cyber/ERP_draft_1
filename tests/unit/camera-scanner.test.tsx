@@ -63,6 +63,7 @@ describe('CameraScanner', () => {
   it('reports a label once while it stays in view', async () => {
     const { view, onDetected } = setup();
     await waitFor(() => expect(screen.getByTestId('camera-scanner-status').textContent).toMatch(/inside the box/));
+    expect(screen.getByTestId('camera-privacy').textContent).toMatch(/Nothing is recorded, stored or sent/);
     view.code = 'FG-001';
     await waitFor(() => expect(onDetected).toHaveBeenCalledWith('FG-001'));
     const callsBefore = view.calls;
