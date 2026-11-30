@@ -15,6 +15,7 @@ import {
   Notice,
   QueryError,
 } from '../../components/ui';
+import { FormScanButton } from '../../components/FormScanButton';
 import { formatDateTime } from '../../lib/format';
 import type { MutationState } from '../../lib/useRpcMutation';
 import { callRpc } from '../../lib/rpc';
@@ -191,6 +192,22 @@ function DraftCount({ count, onDone }: { count: StockCount; onDone: (message: st
       <h3 className="font-semibold">
         Count {count.count_number} — started {formatDateTime(count.created_at)}
       </h3>
+      <FormScanButton
+        title="Scan counted items"
+        context="count"
+        lines={count.stock_count_lines.map((l) => ({
+          key: lineKey(l),
+          itemId: l.item_id,
+          itemName: l.items?.name ?? l.item_id,
+          label: `Lot ${l.lots?.lot_code ?? '—'} · ${l.condition}`,
+          detail: `Snapshot ${qty(l.expected_qty)} ${l.items?.base_unit ?? ''}${
+            l.lots?.use_by_date ? ` · use-by ${l.lots.use_by_date}` : ''
+          }.`,
+          current: counted[lineKey(l)] ?? '',
+        }))}
+        unitFor={(line) => count.stock_count_lines.find((l) => lineKey(l) === line.key)?.items?.base_unit ?? ''}
+        onApply={(key, value) => setCounted((c) => ({ ...c, [key]: value }))}
+      />
       <div className="max-h-96 overflow-auto">
         <table className="w-full border-collapse text-sm">
           <thead className="sticky top-0 bg-white">
@@ -219,6 +236,7 @@ function DraftCount({ count, onDone }: { count: StockCount; onDone: (message: st
                 <td className="p-1">
                   <input
                     aria-label={`Counted ${l.item_id} lot ${l.lots?.lot_code ?? ''} ${l.condition}`}
+                    data-scan-key={lineKey(l)}
                     inputMode="decimal"
                     className={`${inputClass} w-28`}
                     value={counted[lineKey(l)] ?? ''}

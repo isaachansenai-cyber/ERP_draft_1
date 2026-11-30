@@ -16,6 +16,7 @@ import {
   QueryError,
   ScrollRegion,
 } from '../components/ui';
+import { FormScanButton } from '../components/FormScanButton';
 import { formatDateTime } from '../lib/format';
 import { callRpc } from '../lib/rpc';
 import { useRpcMutation } from '../lib/useRpcMutation';
@@ -114,6 +115,20 @@ function OpeningCountForm({
       }}
     >
       <h2 className="text-lg font-semibold">Post opening count (once per location)</h2>
+      <FormScanButton
+        title="Scan counted items"
+        context="count"
+        lines={items.map((i) => ({
+          key: i.item_id,
+          itemId: i.item_id,
+          itemName: i.name,
+          label: `Opening quantity (${i.base_unit})`,
+          detail: i.requires_use_by ? 'Use-by date required: enter it on the form.' : undefined,
+          current: rows[i.item_id]?.quantity ?? '',
+        }))}
+        unitFor={(line) => items.find((i) => i.item_id === line.key)?.base_unit ?? ''}
+        onApply={(key, value) => set(key, { quantity: value })}
+      />
       <div className="max-h-[28rem] overflow-auto">
         <table className="w-full border-collapse bg-white text-sm">
           <thead className="sticky top-0 bg-white">
@@ -136,6 +151,7 @@ function OpeningCountForm({
                 <td className="p-1">
                   <input
                     aria-label={`${i.item_id} quantity`}
+                    data-scan-key={i.item_id}
                     inputMode="decimal"
                     className={`${inputClass} w-28`}
                     value={rows[i.item_id]?.quantity ?? ''}
