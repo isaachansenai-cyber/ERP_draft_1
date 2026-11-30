@@ -42,7 +42,7 @@ export interface SummaryRow {
 }
 
 export interface SalesSummary {
-  source: 'operational' | 'historical';
+  source: 'combined' | 'operational' | 'historical';
   data_label: string;
   date_from: string;
   date_to: string;

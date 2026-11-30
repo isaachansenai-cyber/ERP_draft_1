@@ -2485,6 +2485,9 @@ isOneToOne: false
 "get_reorder_alerts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_report_date_range":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_replenishment_plan":
 { Args: { "p_days"?: number,"p_location_id": string,"p_source"?: string }; Returns: Json
                            },

@@ -59,7 +59,8 @@ async function exportAndCompare(page: Page) {
     const at = (label: string) => cells[headers.indexOf(label)]!;
     expect(String(row.completed_orders)).toBe(at('Completed orders'));
     expect(row.net_sales_cents).toBe(cents(at('Net sales')));
-    expect(row.data_source).toBe('demo operational');
+    // Managers start on all data: operational orders plus the synthetic history (ADR 0049).
+    expect(row.data_source).toBe('demo operational + historical (synthetic; history covers sales only)');
   }
   return { csv, headers };
 }
