@@ -495,3 +495,17 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
 - Tools are the existing `STABLE` read functions plus a validated select-only table lookup, all run with the user's own token (RLS and role checks unchanged).
 - Evidence: typecheck, lint, prettier, `test:unit` (113, incl. 12 assistant tests and the new key check in the secret scanner), build + secret scan pass locally. The demo integration test and the e2e spec run in CI (no Docker here). The real Claude API is not called in tests; the function needs its `ANTHROPIC_API_KEY` secret and a deploy on the hosted project (operator, README §6).
 - **Corner launcher (ADR 0051):** the assistant moved from a nav tab to an "Ask the ERP" button in the bottom-right corner of every manager/owner screen, opening a side panel over the right third (full width on tablets); Esc closes it. Same server behaviour and permissions.
+
+## Phone camera scanning, session 1 of 5: scanner foundation (operator request, 2026-11-30)
+
+- Scope change recorded: CLAUDE.md D15 (camera scanning now in scope for the POS, receiving and stock counts; scan-then-confirm), ADR 0052.
+- Built, not yet on any screen:
+  - the Code 128 decoder (browser detector or `@zxing/library`, lazy-loaded, with a local black-and-white second attempt for blurred labels);
+  - camera helpers (problems mapped to messages, a repeat guard, a light toggle);
+  - `CameraScanner`;
+  - `ScanConfirmSheet`;
+  - a label-video generator for Chromium's fake camera.
+- Evidence:
+  - typecheck, lint and prettier clean; `test:unit` 132 passed (19 new: 10 decoder/camera, 9 component);
+  - a manual real-Chromium run with the fake camera read FG-003 in about 0.25 s, confirmed a quantity, did not re-scan the label still in view, and closed on Esc.
+- Vitest's unit project now uses React's automatic JSX runtime, so component tests can render `.tsx`.
