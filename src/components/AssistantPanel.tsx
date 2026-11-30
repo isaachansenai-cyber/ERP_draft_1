@@ -203,44 +203,54 @@ export function AssistantLauncher() {
 
   if (!open) {
     return (
-      <div
-        data-print="hide"
-        className="fixed bottom-4 right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3"
-      >
-        {!greetingDismissed ? (
-          <div
-            data-testid="assistant-greeting"
-            className="relative w-72 max-w-full rounded-2xl border border-slate-300 bg-white p-4 pr-10 text-sm text-slate-900 shadow-lg"
-          >
-            <button
-              type="button"
-              onClick={openPanel}
-              className="text-left focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
-            >
-              {GREETING}
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss the assistant greeting"
-              onClick={() => setGreetingDismissed(true)}
-              className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
-            >
-              ×
-            </button>
-          </div>
-        ) : null}
-        <button
-          ref={launcherRef}
-          type="button"
-          onClick={openPanel}
-          aria-expanded={false}
-          aria-controls="assistant-panel"
-          className="inline-flex min-h-12 items-center gap-2 rounded-full bg-slate-800 px-5 py-3 text-base font-semibold text-white shadow-lg hover:bg-slate-700 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+      <>
+        {/* In-flow space at the end of the page, as tall as the corner launcher (and its greeting),
+            so whatever the launcher covers can always be scrolled clear of it. */}
+        <div
+          aria-hidden="true"
+          data-print="hide"
+          data-testid="assistant-spacer"
+          className={greetingDismissed ? 'h-20' : 'h-64'}
+        />
+        <div
+          data-print="hide"
+          className="fixed bottom-4 right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3"
         >
-          <SparkleIcon className="h-5 w-5 text-amber-300" />
-          Ask the ERP
-        </button>
-      </div>
+          {!greetingDismissed ? (
+            <div
+              data-testid="assistant-greeting"
+              className="relative w-72 max-w-full rounded-2xl border border-slate-300 bg-white p-4 pr-10 text-sm text-slate-900 shadow-lg"
+            >
+              <button
+                type="button"
+                onClick={openPanel}
+                className="text-left focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
+              >
+                {GREETING}
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss the assistant greeting"
+                onClick={() => setGreetingDismissed(true)}
+                className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-lg text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+          <button
+            ref={launcherRef}
+            type="button"
+            onClick={openPanel}
+            aria-expanded={false}
+            aria-controls="assistant-panel"
+            className="inline-flex min-h-12 items-center gap-2 rounded-full bg-slate-800 px-5 py-3 text-base font-semibold text-white shadow-lg hover:bg-slate-700 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+          >
+            <SparkleIcon className="h-5 w-5 text-amber-300" />
+            Ask the ERP
+          </button>
+        </div>
+      </>
     );
   }
 
