@@ -549,3 +549,24 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
 - axe (WCAG 2.1 A/AA) on the camera screen and both confirm steps (POS, count with line picker): no serious or critical findings (real Chromium, 390 × 844, fake camera).
 - Real-phone checklist for the operator: `docs/ops/phone-scanning-checklist.md` (iPhone Safari + Android Chrome).
 - README, ADR 0052 (with known limits) and the acceptance checklist notes are updated. The real-phone run is still to do, and is marked as such.
+
+## Phone camera scanning: CI results and a fix (2026-11-30)
+
+- Fixed before release: on the receive and count forms, pressing **Add** on a scan bubbled a submit to the page form and posted the receipt or count. The confirm step now stops the submit and the scanner renders in a portal; `tests/unit/camera-scanner.test.tsx` fails without the fix. Found by `tests/e2e/manager-camera.spec.ts`.
+- Also fixed: four test mistakes in the new e2e files (a dish name from a local mock, a too-broad "quantity" locator, an exact message match, an assumed PO order).
+- CI on the merged head (PR #18): static and database jobs green, including every e2e test (POS camera, ingredient refusal, phone order flow with axe, receive and count by scan).
+- Acceptance checklist: AC28 and AC32 evidence notes added (status unchanged). The real-phone run (`docs/ops/phone-scanning-checklist.md`) is still to do.
+
+## Camera scanning fix after the first phone test (2026-11-30)
+
+- Operator's iPhone (Chrome): labels read only when held farther away, then sometimes as the neighbouring label on the sheet.
+- Fixed (ADR 0052):
+  - only the amber guide box is read;
+  - a code must read the same on two frames in a row;
+  - the guidance is now about 20 cm with one label in the box, and the box is narrower;
+  - the camera asks for Full HD and continuous autofocus where supported.
+- Evidence:
+  - `test:unit` 152 passed (12 new, including a dish and an ingredient label side by side where only the boxed one reads);
+  - real Chromium with a fake camera showing FG-003 between ING-001 and ING-006: 10 of 10 reads were FG-003, at 1180 px and 390 px, about 0.3 s each;
+  - the fake-camera browser tests now include neighbouring labels and run in CI;
+  - to recheck on the phone: `docs/ops/phone-scanning-checklist.md` step 2.2.

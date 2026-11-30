@@ -24,9 +24,10 @@ async function signIn(page: Page, employeeId: string) {
 }
 
 /** A fake camera that shows one label. Written when this file loads, before the browser starts. */
-function cameraShowing(code: string) {
-  const file = join(tmpdir(), `erp-e2e-label-${code}.y4m`);
-  writeFileSync(file, barcodeVideo(code));
+function cameraShowing(code: string, neighbours: string[] = []) {
+  const file = join(tmpdir(), `erp-e2e-label-${[code, ...neighbours].join('_')}.y4m`);
+  // The target sits in the guide box; neighbouring labels of the other kind sit at the edges.
+  writeFileSync(file, barcodeVideo(code, { neighbours }));
   return {
     launchOptions: {
       args: [
@@ -39,9 +40,10 @@ function cameraShowing(code: string) {
   };
 }
 
-// Chromium's fake camera shows the ING-001 label for every test in this file
+// Chromium's fake camera shows the ING-001 label in the guide box, with dish labels
+// beside it that must never be read, for every test in this file
 // (launch options apply per file, ADR 0052).
-test.use(cameraShowing('ING-001'));
+test.use(cameraShowing('ING-001', ['FG-001', 'FG-002']));
 
 test('is explained as not sellable and nothing is added', async ({ page }) => {
   await signIn(page, 'DEMO-LOC-PRO-EMP-1');

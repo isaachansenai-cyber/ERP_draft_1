@@ -2,13 +2,18 @@
 // it supports Code 128 (fast, e.g. Chrome on Android), otherwise @zxing/library
 // (e.g. Safari on iPhone), imported only now so it is not in the main bundle.
 
+import { pickInRegion, type Region } from './region';
+
 export interface FrameDecoder {
   readonly engine: 'native' | 'zxing';
-  decode(video: HTMLVideoElement): Promise<string | null>;
+  /** Reads the barcode inside `region` (camera-frame pixels; the guide box), or the whole frame without one. */
+  decode(video: HTMLVideoElement, region?: Region): Promise<string | null>;
 }
 
 interface NativeDetector {
-  detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>>;
+  detect(
+    source: HTMLVideoElement,
+  ): Promise<Array<{ rawValue: string; boundingBox: { x: number; y: number; width: number; height: number } }>>;
 }
 interface NativeDetectorClass {
   new (options: { formats: string[] }): NativeDetector;
@@ -26,9 +31,9 @@ export async function createFrameDecoder(win: Window = window): Promise<FrameDec
         const detector = new Native({ formats: ['code_128'] });
         return {
           engine: 'native',
-          async decode(video) {
-            const found = await detector.detect(video);
-            return found[0]?.rawValue ?? null;
+          async decode(video, region) {
+            // Several labels can be in view: only the one inside the guide box counts.
+            return pickInRegion(await detector.detect(video), region)?.rawValue ?? null;
           },
         };
       }
@@ -41,16 +46,18 @@ export async function createFrameDecoder(win: Window = window): Promise<FrameDec
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   return {
     engine: 'zxing',
-    async decode(video) {
+    async decode(video, region) {
       if (!ctx || !video.videoWidth || !video.videoHeight) return null;
-      const scale = Math.min(1, MAX_DECODE_WIDTH / video.videoWidth);
-      const w = Math.round(video.videoWidth * scale);
-      const h = Math.round(video.videoHeight * scale);
+      // Only the guide-box area is read, so a neighbouring label is never picked up.
+      const src = region ?? { x: 0, y: 0, width: video.videoWidth, height: video.videoHeight };
+      const scale = Math.min(1, MAX_DECODE_WIDTH / src.width);
+      const w = Math.round(src.width * scale);
+      const h = Math.round(src.height * scale);
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
       }
-      ctx.drawImage(video, 0, 0, w, h);
+      ctx.drawImage(video, src.x, src.y, src.width, src.height, 0, 0, w, h);
       const { data } = ctx.getImageData(0, 0, w, h);
       return decodeLuminance(rgbaToLuminance(data, w, h), w, h);
     },

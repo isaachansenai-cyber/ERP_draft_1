@@ -47,10 +47,21 @@
   - The scanner states on screen that the picture is read on the device only and nothing is recorded, stored or sent.
   - axe (WCAG 2.1 A/AA) finds no serious or critical issue on the camera screen, the POS confirm step or the count confirm step with its line picker (real Chromium, phone size, fake camera).
   - Real-phone checklist: `docs/ops/phone-scanning-checklist.md`, for one iPhone (Safari) and one Android phone (Chrome).
+- **Fix after the first phone test (2026-11-30).** On an iPhone, labels read only when held farther away, and then sometimes as the neighbouring label on the sheet (a dish read as an ingredient and vice versa). Causes:
+  1. the whole camera frame was read, so whichever barcode the reader found first won;
+  2. one frame was enough to accept a code;
+  3. the "hand's width" guidance was too close for iPhone cameras to focus.
+
+  Changes:
+  - **Only the guide box is read.** `guideRegionInFrame` maps the on-screen box through `object-fit: cover` to camera pixels, plus a 10 % margin. zxing decodes only that crop; the built-in detector's results are filtered to the barcode centred in the box, nearest its centre, and with no box it never guesses between several.
+  - **A code must read the same on two consecutive frames** (`createSteadyRead`, within 1.5 s); a glimpse of another label resets it.
+  - **Guidance:** "Hold one label inside the box, about 20 cm (8 in) away. Cover or fold away labels next to it." The box is narrower (60 % of the width) so it fits one label at that distance. The camera now asks for 1920 × 1080 and continuous autofocus where supported.
+  - **Tests:** `tests/unit/scanner-region.test.ts`, with a dish and an ingredient label side by side where only the boxed one reads (whole-frame reading picks either). A component test checks that alternating reads are never reported. The fake-camera browser tests now show neighbouring labels of the other kind at the frame edges, which must never be read.
+  - **Real Chromium:** 10 of 10 opens read the centre label (FG-003) and never its neighbours (ING-001, ING-006), at 1180 px and 390 px, in about 0.3 s each.
 - **Known limits.**
   - Not yet tried on a physical phone: automated tests use Chromium's simulated camera and synthetic labels.
   - Safari on iPhone has no built-in barcode detector and usually no flashlight control in the browser, so iPhones always use zxing and show no light button. Vibration on a scan works on Android only.
-  - A label far from the camera (bars under about 2 px in the decoded frame) or under strong glare will not read; staff move closer or type the code.
+  - A label far from the camera (bars under about 2 px in the decoded frame), one not fully inside the box, or one under strong glare will not read; staff adjust or type the code.
 - **Tests.**
   - `tests/unit/scanner.test.ts`: decoder, camera errors, repeat guard.
   - `tests/unit/camera-scanner.test.tsx`: component lifecycle with a fake camera, and the confirm step.

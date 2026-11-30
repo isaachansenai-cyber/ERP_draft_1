@@ -46,8 +46,21 @@ export function cameraProblem(error: unknown): CameraProblem {
 export function openRearCamera(nav: Navigator = navigator): Promise<MediaStream> {
   return nav.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    // Full HD so a label held about 20 cm away still has enough pixels per bar
+    // once only the guide-box area is read.
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
   });
+}
+
+/** Asks for continuous autofocus where the camera supports it (many Android phones); ignored elsewhere. */
+export async function preferContinuousFocus(track: MediaStreamTrack | undefined): Promise<void> {
+  const caps = track?.getCapabilities?.() as (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+  if (!track || !caps?.focusMode?.includes('continuous')) return;
+  try {
+    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] });
+  } catch {
+    // Focus stays as the browser chose.
+  }
 }
 
 export function stopStream(stream: MediaStream | null | undefined): void {

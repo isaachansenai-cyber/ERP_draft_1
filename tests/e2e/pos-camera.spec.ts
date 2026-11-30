@@ -28,9 +28,10 @@ async function signIn(page: Page, employeeId: string) {
 }
 
 /** A fake camera that shows one label. Written when this file loads, before the browser starts. */
-function cameraShowing(code: string) {
-  const file = join(tmpdir(), `erp-e2e-label-${code}.y4m`);
-  writeFileSync(file, barcodeVideo(code));
+function cameraShowing(code: string, neighbours: string[] = []) {
+  const file = join(tmpdir(), `erp-e2e-label-${[code, ...neighbours].join('_')}.y4m`);
+  // The target sits in the guide box; neighbouring labels of the other kind sit at the edges.
+  writeFileSync(file, barcodeVideo(code, { neighbours }));
   return {
     launchOptions: {
       args: [
@@ -43,9 +44,10 @@ function cameraShowing(code: string) {
   };
 }
 
-// Chromium's fake camera shows the FG-001 label for every test in this file
+// Chromium's fake camera shows the FG-001 label in the guide box, with ingredient labels
+// beside it that must never be read, for every test in this file
 // (launch options apply per file, ADR 0052).
-test.use(cameraShowing('FG-001'));
+test.use(cameraShowing('FG-001', ['ING-001', 'ING-006']));
 
 test('an employee scans, confirms a quantity and accepts the order as usual', async ({ page }) => {
   await signIn(page, 'DEMO-LOC-PRO-EMP-1');
@@ -65,7 +67,7 @@ test('an employee scans, confirms a quantity and accepts the order as usual', as
 
   // Back to the camera; the label still in view does not open another confirm step.
   await expect(confirm).toHaveCount(0);
-  await expect(page.getByTestId('camera-scanner-status')).toContainText('Hold the item label');
+  await expect(page.getByTestId('camera-scanner-status')).toContainText('Hold one label inside the box');
   await page.waitForTimeout(2000);
   await expect(confirm).toHaveCount(0);
 

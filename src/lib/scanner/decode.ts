@@ -23,7 +23,7 @@ export function rgbaToLuminance(rgba: Uint8ClampedArray, width: number, height: 
 const reader = new Code128Reader();
 const hints = new Map<DecodeHintType, unknown>([[DecodeHintType.TRY_HARDER, true]]);
 
-/** Pixels either side used by localBinarize: about two bar units for a label that fills the guide box. */
+/** Pixels either side used by localBinarize: a few bar units for a label held about 20 cm away in the guide box. */
 const LOCAL_RADIUS = 12;
 /** Below this local contrast a pixel is treated as background, not as a bar edge. */
 const MIN_LOCAL_CONTRAST = 60;
@@ -71,4 +71,18 @@ function tryDecode(luminance: Uint8ClampedArray, width: number, height: number):
  */
 export function decodeLuminance(luminance: Uint8ClampedArray, width: number, height: number): string | null {
   return tryDecode(luminance, width, height) ?? tryDecode(localBinarize(luminance, width, height), width, height);
+}
+
+/** Copies a rectangle out of a grayscale image (the guide-box area of a camera frame). */
+export function cropLuminance(
+  luminance: Uint8ClampedArray,
+  width: number,
+  region: { x: number; y: number; width: number; height: number },
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(region.width * region.height);
+  for (let row = 0; row < region.height; row++) {
+    const from = (region.y + row) * width + region.x;
+    out.set(luminance.subarray(from, from + region.width), row * region.width);
+  }
+  return out;
 }

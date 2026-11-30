@@ -6,12 +6,14 @@ import {
   cameraProblem,
   createRepeatGuard,
   openRearCamera,
+  preferContinuousFocus,
   setTorch,
   stopStream,
   torchSupported,
   type CameraProblem,
 } from '../lib/scanner/camera';
 import { createFrameDecoder, type FrameDecoder } from '../lib/scanner/frameDecoder';
+import { createSteadyRead, guideRegionInFrame } from '../lib/scanner/region';
 
 // Phone camera scanner for the Code 128 item labels (ADR 0052, CLAUDE.md D15).
 // Full screen on phones, a large dialog on wider screens. Decoding runs on the
@@ -51,6 +53,9 @@ export function CameraScanner({
   const latest = useRef({ paused, onDetected, onClose });
   latest.current = { paused, onDetected, onClose };
   const guard = useRef(createRepeatGuard());
+  // Only codes read the same on consecutive frames count (a glimpse of a neighbouring label does not).
+  const steady = useRef(createSteadyRead());
+  const guideRef = useRef<HTMLDivElement>(null);
 
   // Start the camera once; stop it on unmount.
   useEffect(() => {
@@ -71,6 +76,7 @@ export function CameraScanner({
         video.srcObject = stream;
         await video.play().catch(() => undefined); // muted + playsInline: allowed without a gesture
         setTrack(stream.getVideoTracks()[0] ?? null);
+        void preferContinuousFocus(stream.getVideoTracks()[0]);
         const decoder = await getDecoder();
         if (cancelled) return;
         setStatus('scanning');
@@ -78,7 +84,19 @@ export function CameraScanner({
           if (cancelled) return;
           if (!latest.current.paused && video.readyState >= 2) {
             try {
-              const code = await decoder.decode(video);
+              const guide = guideRef.current;
+              // Read only the guide-box area of the frame (plus a small margin).
+              const region =
+                guide && video.getBoundingClientRect
+                  ? (guideRegionInFrame(
+                      video.getBoundingClientRect(),
+                      guide.getBoundingClientRect(),
+                      video.videoWidth,
+                      video.videoHeight,
+                    ) ?? undefined)
+                  : undefined;
+              const read = await decoder.decode(video, region);
+              const code = cancelled || latest.current.paused ? null : steady.current.read(read);
               if (!cancelled && code && !latest.current.paused && guard.current.accept(code)) {
                 navigator.vibrate?.(60);
                 latest.current.onDetected(code);
@@ -106,7 +124,10 @@ export function CameraScanner({
 
   // Coming back from the confirm step: a label still in view must not scan again at once.
   useEffect(() => {
-    if (!paused) guard.current.hold();
+    if (!paused) {
+      guard.current.hold();
+      steady.current.reset();
+    }
   }, [paused]);
 
   // Phone locked, tab switched or page left: close (which stops the camera).
@@ -189,10 +210,12 @@ export function CameraScanner({
           className={`h-full w-full object-cover ${problem ? 'hidden' : ''}`}
         />
         {!problem ? (
-          // Guide box: a label that fills it reads fastest (ADR 0052).
+          // Guide box: only what is inside it is read (ADR 0052). Sized for one label held about 20 cm away.
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-32 w-4/5 max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-lg border-4 border-amber-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]"
+            ref={guideRef}
+            data-testid="camera-guide"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-32 w-3/5 max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border-4 border-amber-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]"
           />
         ) : null}
         <p
@@ -206,7 +229,7 @@ export function CameraScanner({
               ? 'Starting the camera…'
               : paused
                 ? 'Scanned. Confirm the item to continue.'
-                : 'Hold the item label inside the box, about a hand’s width away.'}
+                : 'Hold one label inside the box, about 20 cm (8 in) away. Cover or fold away labels next to it.'}
         </p>
         {children ? (
           <div className="absolute inset-0 flex items-end justify-center sm:items-center">{children}</div>

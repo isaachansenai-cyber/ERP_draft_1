@@ -28,9 +28,10 @@ async function signIn(page: Page, employeeId: string) {
 }
 
 /** A fake camera that shows one label. Written when this file loads, before the browser starts. */
-function cameraShowing(code: string) {
-  const file = join(tmpdir(), `erp-e2e-label-${code}.y4m`);
-  writeFileSync(file, barcodeVideo(code));
+function cameraShowing(code: string, neighbours: string[] = []) {
+  const file = join(tmpdir(), `erp-e2e-label-${[code, ...neighbours].join('_')}.y4m`);
+  // The target sits in the guide box; neighbouring labels of the other kind sit at the edges.
+  writeFileSync(file, barcodeVideo(code, { neighbours }));
   return {
     launchOptions: {
       args: [
@@ -53,8 +54,9 @@ async function query<T = Record<string, string>>(text: string, params: unknown[]
   }
 }
 
-// Launch options apply per file: every test here sees the ING-007 label.
-test.use(cameraShowing('ING-007'));
+// Launch options apply per file: every test here sees ING-007 in the guide box, with
+// FG-001 and ING-006 (not on the PO) beside it, which must never be read.
+test.use(cameraShowing('ING-007', ['FG-001', 'ING-006']));
 
 test('a manager receives a delivery by scanning the ingredient label', async ({ page }) => {
   await signIn(page, 'DEMO-LOC-PRO-MAN-1');
