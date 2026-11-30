@@ -2572,6 +2572,9 @@ isOneToOne: false
 "record_tender":
 { Args: { "p_amount_cents": number,"p_external_reference"?: string,"p_method": string,"p_order_id": string,"p_request_key": string }; Returns: Json
                            },
+"remake_meals":
+{ Args: { "p_approver_employee_id"?: string,"p_lines": Json,"p_note"?: string,"p_order_id": string,"p_pin"?: string,"p_reason_code": string,"p_request_key": string }; Returns: Json
+                           },
 "reopen_setup_gate":
 { Args: { "p_gate_id": string,"p_reason": string,"p_request_key": string }; Returns: Json
                            },

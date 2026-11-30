@@ -54,6 +54,8 @@ const EXACT: Record<string, string> = {
   'validation:quantity_or_amount': 'Refund either a number of units or an amount, not both.',
   'validation:meals_are_refunded_not_returned': 'Meals are refunded, never returned to stock. Use Refund instead.',
   'validation:return_exceeds_sold': 'That is more units than were sold and not yet returned.',
+  'validation:remake_exceeds_sold': 'That is more meals than were sold and not yet remade.',
+  'validation:only_meals_are_remade': 'Only meals are remade. Bottled sauces use Retail return or Exchange.',
   'validation:return_window_expired': 'This sale is outside the return window set in the return policy.',
   'validation:not_resaleable': 'Only unopened, intact, shelf-stable retail units can go back to stock.',
   'forbidden:customer_restock_disabled': 'The return policy does not allow returned goods back into stock.',
