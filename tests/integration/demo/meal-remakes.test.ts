@@ -1,5 +1,6 @@
 // Meal remakes (0030): a bad meal is remade as a manager-approved $0 order with
 // a quality-failure reason, never more than was sold, meals only. DEMO database.
+// Uses FG-002 (no chicken): m2-demo-operations checks Provo's opening chicken exactly.
 import { describe, expect, inject, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { localStack, rpc, signIn, withDb } from '../helpers/stack';
@@ -99,11 +100,11 @@ describe('meal remakes (0030)', () => {
 
   it('remakes chosen meals as a $0 order for the kitchen, linked to the original, never more than was sold', async () => {
     const m = await as(MGR);
-    const sale = await sellMeals(m, [{ item_id: 'FG-001', quantity: 2 }]);
+    const sale = await sellMeals(m, [{ item_id: 'FG-002', quantity: 2 }]);
     const remake = await okRpc<OrderResult>(m, 'remake_meals', {
       p_request_key: k(),
       p_order_id: sale.order.order_id,
-      p_lines: [{ order_line_id: sale.line('FG-001'), quantity: 1 }],
+      p_lines: [{ order_line_id: sale.line('FG-002'), quantity: 1 }],
       p_reason_code: 'UNDERCOOKED',
     });
     expect(remake.status).toBe('accepted');
@@ -134,7 +135,7 @@ describe('meal remakes (0030)', () => {
       await errCode(m, 'remake_meals', {
         p_request_key: k(),
         p_order_id: sale.order.order_id,
-        p_lines: [{ order_line_id: sale.line('FG-001'), quantity: 2 }],
+        p_lines: [{ order_line_id: sale.line('FG-002'), quantity: 2 }],
         p_reason_code: 'WRONG_TEMPERATURE',
       }),
     ).toBe('validation:remake_exceeds_sold');
@@ -149,7 +150,7 @@ describe('meal remakes (0030)', () => {
     const m = await as(MGR);
     const e = await as(EMP);
     const sale = await sellMeals(m, [
-      { item_id: 'FG-001', quantity: 1 },
+      { item_id: 'FG-002', quantity: 1 },
       { item_id: 'RET-001', quantity: 1 },
     ]);
     const base = { p_order_id: sale.order.order_id, p_reason_code: 'FOREIGN_OBJECT' };
@@ -157,7 +158,7 @@ describe('meal remakes (0030)', () => {
       await errCode(e, 'remake_meals', {
         p_request_key: k(),
         ...base,
-        p_lines: [{ order_line_id: sale.line('FG-001'), quantity: 1 }],
+        p_lines: [{ order_line_id: sale.line('FG-002'), quantity: 1 }],
       }),
     ).toBe('approval_required');
     expect(
@@ -172,7 +173,7 @@ describe('meal remakes (0030)', () => {
         p_request_key: k(),
         ...base,
         p_reason_code: 'EXPIRED',
-        p_lines: [{ order_line_id: sale.line('FG-001'), quantity: 1 }],
+        p_lines: [{ order_line_id: sale.line('FG-002'), quantity: 1 }],
       }),
     ).toBe('validation:reason_code');
     expect(
@@ -180,7 +181,7 @@ describe('meal remakes (0030)', () => {
         p_request_key: k(),
         ...base,
         p_reason_code: 'OTHER',
-        p_lines: [{ order_line_id: sale.line('FG-001'), quantity: 1 }],
+        p_lines: [{ order_line_id: sale.line('FG-002'), quantity: 1 }],
       }),
     ).toBe('validation:note_required');
   });
