@@ -549,3 +549,10 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
 - axe (WCAG 2.1 A/AA) on the camera screen and both confirm steps (POS, count with line picker): no serious or critical findings (real Chromium, 390 × 844, fake camera).
 - Real-phone checklist for the operator: `docs/ops/phone-scanning-checklist.md` (iPhone Safari + Android Chrome).
 - README, ADR 0052 (with known limits) and the acceptance checklist notes are updated. The real-phone run is still to do, and is marked as such.
+
+## Phone camera scanning: CI results and a fix (2026-11-30)
+
+- Fixed before release: on the receive and count forms, pressing **Add** on a scan bubbled a submit to the page form and posted the receipt or count. The confirm step now stops the submit and the scanner renders in a portal; `tests/unit/camera-scanner.test.tsx` fails without the fix. Found by `tests/e2e/manager-camera.spec.ts`.
+- Also fixed: four test mistakes in the new e2e files (a dish name from a local mock, a too-broad "quantity" locator, an exact message match, an assumed PO order).
+- CI on the merged head (PR #18): static and database jobs green, including every e2e test (POS camera, ingredient refusal, phone order flow with axe, receive and count by scan).
+- Acceptance checklist: AC28 and AC32 evidence notes added (status unchanged). The real-phone run (`docs/ops/phone-scanning-checklist.md`) is still to do.
