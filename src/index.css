@@ -18,6 +18,13 @@ body {
   background: #f8fafc;
 }
 
+/* Phones: the POS bottom bar (ADR 0052) keeps the corner assistant button above it. */
+@media (max-width: 639.98px) {
+  body[data-pos-bottom-bar='true'] [data-assistant-launcher] {
+    bottom: 5rem;
+  }
+}
+
 @media print {
   nav,
   button,

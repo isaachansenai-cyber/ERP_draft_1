@@ -275,6 +275,23 @@ export function PosPage() {
   // counter so each scan gets a fresh confirm step.
   const [cameraOpen, setCameraOpen] = useState(false);
   const [pendingScan, setPendingScan] = useState<{ code: string; seq: number } | null>(null);
+  // Phones (below 640 px, ADR 0052): the cart is a full-screen sheet opened from a bottom bar.
+  const [cartOpen, setCartOpen] = useState(false);
+  useEffect(() => {
+    // Lets the corner assistant button sit above the bottom bar on phones.
+    document.body.dataset.posBottomBar = 'true';
+    return () => {
+      delete document.body.dataset.posBottomBar;
+    };
+  }, []);
+  useEffect(() => {
+    if (!cartOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCartOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cartOpen]);
 
   useEffect(() => {
     if (locationId) setDraft(loadDraft(locationId));
@@ -292,6 +309,8 @@ export function PosPage() {
   const accept = useRpcMutation<OrderResult>('accept_order', `accept-order:${draft.draftId}`, {
     onSuccess: (result) => {
       setOrder(result);
+      setCartOpen(false);
+      window.scrollTo?.({ top: 0 });
       if (locationId) clearDraft(locationId);
       setDraft(newDraft());
       setApproval(emptyApproval);
@@ -522,7 +541,14 @@ export function PosPage() {
           )}
         </div>
 
-        <div className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-4">
+        <div
+          id="pos-cart"
+          data-testid="pos-cart"
+          className={`${cartOpen ? 'fixed inset-0 z-40 flex overflow-y-auto pb-8' : 'hidden'} flex-col gap-3 border-slate-300 bg-white p-4 sm:static sm:z-auto sm:flex sm:overflow-visible sm:rounded-lg sm:border sm:pb-4`}
+        >
+          <Button variant="secondary" className="self-start sm:hidden" onClick={() => setCartOpen(false)}>
+            ← Back to menu
+          </Button>
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Cart</h2>
             {draft.lines.length ? <Badge tone="warn">Unsent draft — not an order yet</Badge> : null}
@@ -639,6 +665,32 @@ export function PosPage() {
       {context?.posting_enabled ? null : (
         <Notice tone="warning">Posting is disabled on this database. Orders will be refused.</Notice>
       )}
+      {/* Phones: room for the bottom bar, then the bar itself. */}
+      <div aria-hidden="true" className="h-16 sm:hidden" />
+      {!cartOpen ? (
+        <div
+          data-testid="pos-bottom-bar"
+          data-print="hide"
+          className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-slate-300 bg-white px-4 py-2 shadow-[0_-4px_12px_rgba(15,23,42,0.08)] sm:hidden"
+        >
+          <p className="mr-auto text-sm" aria-live="polite">
+            {draft.lines.length === 0 ? (
+              'Cart is empty'
+            ) : (
+              <>
+                <span className="font-semibold">
+                  {draft.lines.reduce((n, l) => n + l.quantity, 0)} item
+                  {draft.lines.reduce((n, l) => n + l.quantity, 0) === 1 ? '' : 's'}
+                </span>{' '}
+                · {formatCents(estimate.total)} (estimate)
+              </>
+            )}
+          </p>
+          <Button aria-controls="pos-cart" aria-expanded={false} onClick={() => setCartOpen(true)}>
+            View order
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

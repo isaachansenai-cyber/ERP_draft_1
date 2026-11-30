@@ -216,6 +216,7 @@ export function AssistantLauncher() {
         />
         <div
           data-print="hide"
+          data-assistant-launcher
           className="fixed bottom-4 right-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-3"
         >
           {!greetingDismissed ? (
