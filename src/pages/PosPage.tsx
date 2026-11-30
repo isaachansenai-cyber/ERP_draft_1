@@ -2,7 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { ApprovalFields, approvalArgs, emptyApproval, type Approval } from '../components/ApprovalFields';
+import { CameraScanner } from '../components/CameraScanner';
 import { OrderReceipt } from '../components/OrderReceipt';
+import { ScanConfirmSheet } from '../components/ScanConfirmSheet';
 import { Badge, Button, Empty, Field, inputClass, Loading, MutationStatus, Notice, QueryError } from '../components/ui';
 import {
   clearDraft,
@@ -15,6 +17,7 @@ import {
 } from '../lib/draft';
 import { formatCents } from '../lib/format';
 import { estimateOrder } from '../lib/money';
+import { posScanOutcome } from '../lib/posScan';
 import { callRpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import { useRpcMutation } from '../lib/useRpcMutation';
@@ -268,6 +271,10 @@ export function PosPage() {
   const [approval, setApproval] = useState<Approval>(emptyApproval);
   const [order, setOrder] = useState<OrderResult | null>(null);
   const scanRef = useRef<HTMLInputElement>(null);
+  // Phone camera scanning (ADR 0052): the scanned code waiting for confirmation, and a
+  // counter so each scan gets a fresh confirm step.
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [pendingScan, setPendingScan] = useState<{ code: string; seq: number } | null>(null);
 
   useEffect(() => {
     if (locationId) setDraft(loadDraft(locationId));
@@ -308,10 +315,59 @@ export function PosPage() {
     draft.discountPercent === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(draft.discountPercent) && discountNum <= 100);
   const needsApproval = discountNum > 0 && !isManager;
 
-  const add = (itemId: string) => {
+  const add = (itemId: string, quantity = 1) => {
     const current = draft.lines.find((l) => l.item_id === itemId)?.quantity ?? 0;
-    update({ lines: setLineQuantity(draft.lines, itemId, current + 1) });
+    update({ lines: setLineQuantity(draft.lines, itemId, current + quantity) });
   };
+
+  function closeCamera() {
+    setCameraOpen(false);
+    setPendingScan(null);
+    scanRef.current?.focus();
+  }
+
+  function cameraConfirm() {
+    if (!pendingScan) return null;
+    const outcome = posScanOutcome(pendingScan.code, menu.data, draft.lines);
+    const key = `${pendingScan.code}-${pendingScan.seq}`;
+    if (outcome.kind === 'problem') {
+      return (
+        <ScanConfirmSheet
+          key={key}
+          code={pendingScan.code}
+          title={outcome.title}
+          problem={outcome.message}
+          onConfirm={() => setPendingScan(null)}
+          onCancel={() => setPendingScan(null)}
+        />
+      );
+    }
+    const { item, inCart } = outcome;
+    return (
+      <ScanConfirmSheet
+        key={key}
+        code={pendingScan.code}
+        title={item.name}
+        confirmLabel="Add to order"
+        details={
+          <>
+            <p className="text-base font-semibold">{formatCents(item.price_cents ?? 0)} each</p>
+            <p>
+              {item.portions_available} available now
+              {item.bottleneck_name ? ` · limited by ${item.bottleneck_name}` : ''}
+            </p>
+            {inCart > 0 ? <p>Already in this order: {inCart}</p> : null}
+          </>
+        }
+        onConfirm={(quantity) => {
+          add(item.item_id, Number(quantity));
+          setScanMessage(`Added ${quantity} × ${item.name}.`);
+          setPendingScan(null);
+        }}
+        onCancel={() => setPendingScan(null)}
+      />
+    );
+  }
 
   function onScan(e: FormEvent) {
     e.preventDefault();
@@ -357,7 +413,7 @@ export function PosPage() {
         <h1 id="pos-heading" className="mr-auto text-2xl font-bold">
           Staff POS — {selectedLocation.location_name}
         </h1>
-        <form onSubmit={onScan} className="flex items-end gap-2">
+        <form onSubmit={onScan} className="flex flex-wrap items-end gap-2">
           <Field label="Scan or type item code" htmlFor="scan-input">
             <input
               id="scan-input"
@@ -371,7 +427,20 @@ export function PosPage() {
           <Button type="submit" variant="secondary">
             Add
           </Button>
+          <Button variant="secondary" onClick={() => setCameraOpen(true)}>
+            Scan with camera
+          </Button>
         </form>
+        {cameraOpen ? (
+          <CameraScanner
+            title="Scan an item to sell"
+            paused={pendingScan !== null}
+            onDetected={(code) => setPendingScan((p) => ({ code, seq: (p?.seq ?? 0) + 1 }))}
+            onClose={closeCamera}
+          >
+            {cameraConfirm()}
+          </CameraScanner>
+        ) : null}
       </div>
       {scanMessage ? (
         <p role="status" className="text-sm font-semibold">
