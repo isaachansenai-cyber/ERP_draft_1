@@ -1,4 +1,6 @@
-# Pilot setup runbook
+# Pilot setup runbook (retired)
+
+> **Retired (ADR 0049, 2026-11-30).** The app now runs only on the demo database, and the Pilot setup screen has been removed. This runbook is kept for reference in case a real-data pilot is ever revived; steps that point to Settings → Pilot setup no longer have a screen.
 
 This is the complete runbook for taking the pilot live (Milestones 1–5). Sections 1–11 set it up; section 12 is the go-live checklist. The pilot is a **separate** Supabase project, and it never receives demo data or demo tooling.
 

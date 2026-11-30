@@ -6,7 +6,6 @@ import { Badge, Empty, Loading, Notice, QueryError, ScrollRegion } from '../comp
 import { formatCents, formatDateTime } from '../lib/format';
 import { cell, type SalesSummary, type SummaryRow } from '../lib/salesSummary';
 import { callRpc } from '../lib/rpc';
-import { supabase } from '../lib/supabase';
 
 interface ReorderAlerts {
   refreshed_at: string;
@@ -248,14 +247,6 @@ function SupplierRequestsCard() {
 
 export function OverviewPage() {
   const { context, selectedLocation } = useAuth();
-  const gates = useQuery({
-    queryKey: ['gate-summary'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('pilot_setup_gates').select('status');
-      if (error) throw error;
-      return { open: data.filter((g) => g.status === 'open').length, total: data.length };
-    },
-  });
 
   if (!context) return <Loading />;
   return (
@@ -281,22 +272,10 @@ export function OverviewPage() {
         <div className="rounded-lg border border-slate-300 bg-white p-4">
           <dt className="text-sm text-slate-700">Operational posting</dt>
           <dd className="mt-1">
-            {context.posting_enabled ? (
-              <Badge tone="good">Enabled</Badge>
-            ) : (
-              <Badge tone="warn">Disabled until setup gates pass</Badge>
-            )}
-          </dd>
-          <dd className="mt-2 text-xs text-slate-600">
-            {gates.isPending
-              ? 'Checking setup gates…'
-              : gates.error
-                ? null
-                : `${gates.data?.open} of ${gates.data?.total} setup gates open`}
+            {context.posting_enabled ? <Badge tone="good">Enabled</Badge> : <Badge tone="warn">Disabled</Badge>}
           </dd>
         </div>
       </dl>
-      {gates.error ? <QueryError error={gates.error} onRetry={() => void gates.refetch()} /> : null}
 
       {selectedLocation && selectedLocation.role !== 'employee' ? (
         <TodaySummaryCard

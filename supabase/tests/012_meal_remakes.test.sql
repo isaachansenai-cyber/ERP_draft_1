@@ -6,7 +6,7 @@ set search_path = public, extensions;
 
 select plan(7);
 
-select is(public.get_schema_version(), 30, 'schema version is the latest migration');
+select ok(public.get_schema_version() >= 30, 'schema version includes 0030 (013 checks the latest)');
 select is((select applies_to from public.reason_codes where code = 'UNDERCOOKED'), array['refund', 'remake']::text[],
   'UNDERCOOKED is a refund and remake reason');
 select ok((select 'remake' = any (applies_to) from public.reason_codes where code = 'OTHER'),

@@ -13,7 +13,7 @@ import { useRpcMutation } from '../lib/useRpcMutation';
 import { Status } from './inventory/ControlsPanels';
 import { qty } from './InventoryPage';
 
-type Source = 'operational' | 'historical';
+type Source = 'combined' | 'operational' | 'historical';
 
 interface ForecastDay {
   date: string;
@@ -55,8 +55,9 @@ function SourceSelect({ value, onChange, demo }: { value: Source; onChange: (s: 
         value={value}
         onChange={(e) => onChange(e.target.value as Source)}
       >
-        <option value="operational">Demo operational orders</option>
-        <option value="historical">Demo historical (synthetic)</option>
+        <option value="combined">All data (operational + synthetic history)</option>
+        <option value="operational">Demo operational orders only</option>
+        <option value="historical">Demo historical only (synthetic)</option>
       </select>
     </Field>
   );
@@ -120,7 +121,8 @@ function OverrideForm({
 function ForecastPanel({ locationId, demo, today }: { locationId: string; demo: boolean; today: string }) {
   const queryClient = useQueryClient();
   const [asOf, setAsOf] = useState(today);
-  const [source, setSource] = useState<Source>('operational');
+  const [sourceInput, setSource] = useState<Source | null>(null);
+  const source: Source = sourceInput ?? (demo ? 'combined' : 'operational');
   const [selected, setSelected] = useState<{ item: string; date: string } | null>(null);
   const f = useQuery({
     queryKey: ['forecast', locationId, asOf, source],
@@ -305,7 +307,8 @@ function ProposalButton({
 
 function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo: boolean; today: string }) {
   const queryClient = useQueryClient();
-  const [source, setSource] = useState<Source>('operational');
+  const [sourceInput, setSource] = useState<Source | null>(null);
+  const source: Source = sourceInput ?? (demo ? 'combined' : 'operational');
   const [onlyShort, setOnlyShort] = useState(true);
   const plan = useQuery({
     queryKey: ['plan', locationId, source],
@@ -604,7 +607,8 @@ function SettingsForm({
 function SettingsPanel({ locationId, demo }: { locationId: string; demo: boolean }) {
   const queryClient = useQueryClient();
   const [itemId, setItemId] = useState('');
-  const [source, setSource] = useState<Source>('operational');
+  const [sourceInput, setSource] = useState<Source | null>(null);
+  const source: Source = sourceInput ?? (demo ? 'combined' : 'operational');
   const items = useQuery({
     queryKey: ['stock-items-lite'],
     queryFn: async () => {

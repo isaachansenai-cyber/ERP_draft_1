@@ -1,0 +1,10 @@
+# ADR 0049: Demo only, with synthetic history shown by default
+
+**Status:** accepted (2026-11-30, operator direction; CLAUDE.md D13)
+
+- **Demo only.** The separate pilot version is retired as a product. The Settings → Pilot setup screen, the Overview gate count and the pilot wording on POS, Purchasing and Website are removed, `docs/ops/pilot-setup.md` is marked retired, and the GitHub Pages workflow targets demo only.
+- **Pilot stays as test infrastructure.** A freshly migrated database still starts in the `pilot` state until `init-demo-database.ts` switches it to demo. The pgTAP suites and the pilot and pilot-operations integration suites build their fixtures on that state, so the server-side pilot rules (setup gates, `MANUAL_EXTERNAL`, synthetic-data guards) are kept. In the demo every gate is pre-confirmed, so none of them is ever reached. Ripping them out would mean rewriting functions in 19 migrations for no visible change.
+- **History by default (read side only).** Migration 0031 adds a `combined` data source to `get_sales_summary`, `get_demand_forecast`, `get_replenishment_plan` and `get_eoq_inputs`. It is accepted only in demo mode, like `historical`. The combined sales summary is built from the existing operational and historical summaries: counts and money add up, the average order value is recomputed, and figures that exist only for operational data (stock and in-transit value, payables, fulfilment time, waste breakdown, low stock) come from the operational side. Cross-location managers still get only summary totals.
+- `get_report_date_range()` (managers and owner) gives the first recorded sale, including the history, so the Financial Dashboard opens on all dates from 2026-05-01 to today, capped at the server's 366-day limit. "All dates" and "Today" buttons switch quickly.
+- The history is **not** copied into operational tables: inventory, purchasing, invoices and timecards still start on 2026-11-01, as CLAUDE.md §4 requires.
+- Tests: `supabase/tests/013_demo_history_by_default.test.sql` and `tests/integration/demo/demo-history-default.test.ts` (combined = operational + historical per location).

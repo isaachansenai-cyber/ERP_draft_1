@@ -7,19 +7,6 @@ import { useOnlineStatus } from '../lib/useOnlineStatus';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Button, Loading } from './ui';
 
-export function DataModeBanner({ mode }: { mode: 'pilot' | 'demo' | undefined }) {
-  if (!mode) return null;
-  const demo = mode === 'demo';
-  return (
-    <div
-      data-testid="data-mode-banner"
-      className={`px-4 py-1 text-center text-sm font-bold tracking-wide ${demo ? 'bg-amber-300 text-amber-950' : 'bg-slate-900 text-white'}`}
-    >
-      {demo ? 'DEMO — synthetic data' : 'PILOT — real data'}
-    </div>
-  );
-}
-
 /** Warns when the app and its database are from different releases (ADR 0036). */
 export function SchemaBanner() {
   const status = useSchemaStatus();
@@ -52,42 +39,43 @@ export function AppShell() {
   const roles = context?.roles ?? [];
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
-      <DataModeBanner mode={context?.data_mode} />
       <SchemaBanner />
       <OfflineBanner />
       <header className="border-b border-slate-300 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <p className="mr-auto text-lg font-bold">{context?.company_name ?? 'Meats Around the World'}</p>
-          {roles.length > 0 ? (
-            <div className="flex items-center gap-2">
-              <label htmlFor="location-select" className="text-sm font-semibold">
-                Location
-              </label>
-              <select
-                id="location-select"
-                className="min-h-11 rounded-md border border-slate-500 bg-white px-3 text-base focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
-                value={selectedLocation?.location_id ?? ''}
-                onChange={(e) => selectLocation(e.target.value)}
-              >
-                {roles.map((r) => (
-                  <option key={r.location_id} value={r.location_id}>
-                    {r.location_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
-          <p className="text-sm" data-testid="signed-in-as">
-            <span className="font-semibold">{context?.employee?.display_name ?? 'Signed in'}</span>
-            {selectedLocation ? (
-              <span className="ml-2 rounded bg-slate-200 px-2 py-0.5 text-xs font-bold uppercase">
-                {selectedLocation.role}
-              </span>
+        <div data-testid="title-bar" className="bg-slate-800 text-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
+            <p className="mr-auto text-lg font-bold">{context?.company_name ?? 'Meats Around the World'}</p>
+            {roles.length > 0 ? (
+              <div className="flex items-center gap-2">
+                <label htmlFor="location-select" className="text-sm font-semibold">
+                  Location
+                </label>
+                <select
+                  id="location-select"
+                  className="min-h-11 rounded-md border border-slate-500 bg-white px-3 text-base text-slate-950 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
+                  value={selectedLocation?.location_id ?? ''}
+                  onChange={(e) => selectLocation(e.target.value)}
+                >
+                  {roles.map((r) => (
+                    <option key={r.location_id} value={r.location_id}>
+                      {r.location_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : null}
-          </p>
-          <Button variant="secondary" onClick={() => void signOut()}>
-            Sign out
-          </Button>
+            <p className="text-sm" data-testid="signed-in-as">
+              <span className="font-semibold">{context?.employee?.display_name ?? 'Signed in'}</span>
+              {selectedLocation ? (
+                <span className="ml-2 rounded bg-slate-200 px-2 py-0.5 text-xs font-bold uppercase text-slate-900">
+                  {selectedLocation.role}
+                </span>
+              ) : null}
+            </p>
+            <Button variant="secondary" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </div>
         </div>
         <nav aria-label="Main" className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4">
           {navFor(selectedLocation?.role).map((n) => (

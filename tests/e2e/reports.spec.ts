@@ -59,7 +59,8 @@ async function exportAndCompare(page: Page) {
     const at = (label: string) => cells[headers.indexOf(label)]!;
     expect(String(row.completed_orders)).toBe(at('Completed orders'));
     expect(row.net_sales_cents).toBe(cents(at('Net sales')));
-    expect(row.data_source).toBe('demo operational');
+    // Managers start on all data: operational orders plus the synthetic history (ADR 0049).
+    expect(row.data_source).toBe('demo operational + historical (synthetic; history covers sales only)');
   }
   return { csv, headers };
 }
@@ -90,7 +91,7 @@ test('a manager’s CSV export equals the screen; other locations show only allo
 
 test('employees get no dashboard and no export (ADR 0033)', async ({ page }) => {
   await signIn(page, 'DEMO-LOC-PRO-EMP-1');
-  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Financial Dashboard' })).toHaveCount(0);
   await page.goto('./#/dashboard');
   await expect(page.getByText('This screen is for managers and the owner.')).toBeVisible();
   await expect(page.getByTestId('report-scope')).toHaveCount(0);
@@ -102,7 +103,8 @@ test('planning, hours and supplier reports show scope, source and refresh indica
   await signIn(page, 'DEMO-LOC-PRO-MAN-1');
   await page.goto('./#/planning');
   await expect(page.getByTestId('forecast-scope')).toContainText(
-    /demo operational · as of \d{4}-\d{2}-\d{2} .* America\/Denver · refreshed/,
+    // Planning defaults to all data in the demo (ADR 0049).
+    /demo operational \+ historical \(synthetic\) · as of \d{4}-\d{2}-\d{2} .* America\/Denver · refreshed/,
   );
   await page.goto('./#/staff/time');
   await expect(page.getByText(/America\/Denver · refreshed|No recorded time in this range/)).toBeVisible();

@@ -10,15 +10,44 @@ import { cell, rowsForTab, TABS, toCsv, type SalesSummary } from '../lib/salesSu
 export { cell, ACCOUNTING_COLUMNS, rowsForTab, SALES_COLUMNS, TABS, toCsv } from '../lib/salesSummary';
 export type { DashboardTab, SalesSummary, SummaryRow } from '../lib/salesSummary';
 
+// The server accepts at most 366 days per report.
+const MAX_RANGE_DAYS = 366;
+const daysBefore = (isoDate: string, days: number) =>
+  new Date(Date.parse(`${isoDate}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+const latest = (a: string, b: string) => (a > b ? a : b);
+
+type Source = 'combined' | 'operational' | 'historical';
+type ReportDateRange = {
+  first_date: string | null;
+  history_first_date: string | null;
+  history_last_date: string | null;
+  today: string;
+};
+
 export function DashboardPage() {
   const { context, selectedLocation } = useAuth();
   const { tab } = useParams();
   const today = context?.business_date ?? '';
   const isEmployee = !context?.is_owner && !context?.roles.some((r) => r.role === 'manager');
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const demo = context?.data_mode === 'demo';
+  // In the demo, managers and the owner start on "all data": operational orders plus the synthetic
+  // history, from the first recorded sale to today (ADR 0049). Employees keep a single business date.
+  const allData = demo && !isEmployee;
+  const range = useQuery({
+    queryKey: ['report-date-range'],
+    enabled: allData,
+    queryFn: () => callRpc<ReportDateRange>('get_report_date_range', {}),
+  });
+  const [fromInput, setFrom] = useState<string | null>(null);
+  const [toInput, setTo] = useState<string | null>(null);
+  const to = toInput ?? today;
   const [scope, setScope] = useState<'all' | 'selected'>(isEmployee ? 'selected' : 'all');
-  const [source, setSource] = useState<'operational' | 'historical'>('operational');
+  // Defaults follow the signed-in context (it can arrive after the first render) until the user picks.
+  const [sourceInput, setSource] = useState<Source | null>(null);
+  const source: Source = sourceInput ?? (allData ? 'combined' : 'operational');
+  const firstDate = range.data?.first_date ? latest(range.data.first_date, daysBefore(today, MAX_RANGE_DAYS)) : null;
+  const defaultFrom = allData ? (firstDate ?? (range.isPending ? '' : today)) : today;
+  const from = fromInput ?? defaultFrom;
   const effectiveTo = isEmployee ? from : to;
   const locationIds = scope === 'selected' && selectedLocation ? [selectedLocation.location_id] : undefined;
 
@@ -61,7 +90,7 @@ export function DashboardPage() {
   return (
     <section aria-labelledby="dashboard-heading" className="flex flex-col gap-4">
       <h1 id="dashboard-heading" className="text-2xl font-bold">
-        Dashboard
+        Financial Dashboard
       </h1>
       <nav aria-label="Dashboard sections" className="flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -104,19 +133,42 @@ export function DashboardPage() {
             </select>
           </Field>
         )}
-        {context?.data_mode === 'demo' && !isEmployee ? (
+        {allData ? (
           <Field label="Data source" htmlFor="dash-source">
             <select
               id="dash-source"
               className={inputClass}
               value={source}
-              onChange={(e) => setSource(e.target.value as 'operational' | 'historical')}
+              onChange={(e) => setSource(e.target.value as Source)}
             >
-              <option value="operational">Demo operational</option>
-              <option value="historical">Demo historical (synthetic)</option>
+              <option value="combined">All data (operational + synthetic history)</option>
+              <option value="operational">Demo operational only</option>
+              <option value="historical">Demo historical only (synthetic)</option>
             </select>
           </Field>
         ) : null}
+        {allData && firstDate ? (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setFrom(firstDate);
+              setTo(today);
+            }}
+          >
+            All dates
+          </Button>
+        ) : null}
+        {isEmployee ? null : (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setFrom(today);
+              setTo(today);
+            }}
+          >
+            Today
+          </Button>
+        )}
         <Button variant="secondary" onClick={() => void summary.refetch()}>
           Refresh
         </Button>
@@ -143,6 +195,11 @@ export function DashboardPage() {
           ) : summary.data.source === 'historical' ? (
             <p className="text-xs text-slate-600">
               Demo historical data holds sales only; cost, waste, stock and supplier figures show “—”.
+            </p>
+          ) : summary.data.source === 'combined' ? (
+            <p className="text-xs text-slate-600">
+              The synthetic history covers sales and cost of goods only. Waste, stock value and supplier figures come
+              from operational records.
             </p>
           ) : null}
           {rows.length === 0 ? (

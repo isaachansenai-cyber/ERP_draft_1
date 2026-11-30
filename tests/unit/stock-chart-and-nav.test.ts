@@ -72,7 +72,7 @@ describe('navigation by role (ADR 0033)', () => {
 
   it('managers and the owner keep every screen', () => {
     for (const role of ['manager', 'owner']) {
-      expect(labels(role)).toContain('Dashboard');
+      expect(labels(role)).toContain('Financial Dashboard');
       expect(labels(role)).toContain('Inventory');
       expect(labels(role)).toContain('Customer invoices');
       expect(labels(role)).toContain('Labels');

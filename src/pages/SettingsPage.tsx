@@ -1,13 +1,11 @@
 import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { AccountPanel } from './settings/AccountPanel';
-import { PilotSetupPanel } from './settings/PilotSetupPanel';
 import { ReturnPolicyPanel } from './settings/ReturnPolicyPanel';
 import { StaffAccessPanel } from './settings/StaffAccessPanel';
 import { TaxesPricesPanel } from './settings/TaxesPricesPanel';
 import { WebsitePanel } from './settings/WebsitePanel';
 
 const TABS = [
-  { id: 'setup', label: 'Pilot setup', element: <PilotSetupPanel /> },
   { id: 'taxes-prices', label: 'Taxes & prices', element: <TaxesPricesPanel /> },
   { id: 'return-policy', label: 'Return policy', element: <ReturnPolicyPanel /> },
   { id: 'website', label: 'Website', element: <WebsitePanel /> },
@@ -18,7 +16,7 @@ const TABS = [
 export function SettingsPage() {
   const { tab } = useParams();
   const current = TABS.find((t) => t.id === tab);
-  if (!current) return <Navigate to="/settings/setup" replace />;
+  if (!current) return <Navigate to="/settings/taxes-prices" replace />;
   return (
     <section aria-labelledby="settings-heading" className="flex flex-col gap-4">
       <h1 id="settings-heading" className="text-2xl font-bold">
