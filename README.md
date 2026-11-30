@@ -66,7 +66,7 @@ Acceptance checklist today: **33 PASS, 1 PARTIAL** (AC30: the live GitHub Pages 
 | `#/staff/schedule` | managers | Create draft shifts (Denver times), publish, change times (reason needed once published), cancel with a reason. |
 | `#/staff/time` | managers | Hours per staff member per local business date, open-entry exceptions, entries with breaks and correction history; **Correct…** with a mandatory reason. |
 | `#/labels` | managers, owner | Code 128 labels for every item (readable ID, name, base unit), category filter, **Print**, and a scanner test field. |
-| `#/assistant` | managers, owner | **Ask the ERP** (ADR 0050): read-only questions in plain English, answered by Claude Haiku from the ERP's own read functions with the user's permissions. Session-only chat. |
+| (every screen) | managers, owner | **Ask the ERP** (ADR 0050, 0051): a corner button opens a chat panel over the right third of the screen (full width on tablets). Read-only questions in plain English, answered by Claude Haiku from the ERP's own read functions with the user's permissions. Session-only chat; Esc closes it. |
 | `#/settings/taxes-prices` | owner (tax), managers (prices) | Effective-dated tax rates and menu prices. Past values can never be rewritten. |
 | `#/settings/return-policy` | managers view, owner edits | Retail return window and whether unopened shelf-stable returns may go back into stock |
 | `#/settings/staff` | owner (managers view) | Staff records, link invited sign-in accounts, grant/revoke roles |
