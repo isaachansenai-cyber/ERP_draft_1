@@ -33,7 +33,7 @@ Takes about 20 minutes per phone. Record each result in the table at the end.
 | # | Do | Expect |
 |---|---|---|
 | 2.1 | Tap **Scan with camera**. | The phone asks for the camera **once**; allow it. The camera fills the screen with an amber box and the line "Nothing is recorded, stored or sent". |
-| 2.2 | Hold the FG-001 label in the box, about a hand's width away. | Within about a second the phone vibrates (Android) and the confirm step shows the dish, price and "available now". |
+| 2.2 | Hold the FG-001 label in the box, about 20 cm (8 in) away, on the printed sheet with its neighbours visible around it. | Within about a second the phone vibrates (Android) and the confirm step shows **that** dish, price and "available now", never a neighbouring label. Repeat with three different labels on the sheet. |
 | 2.3 | Tap **+** once, then **Add to order**. | The confirm step closes; the camera stays open. Keeping the same label in view does **not** open it again. |
 | 2.4 | Show the ING-001 label. | "Ingredient — not sellable … Nothing was added." with **Scan again**. |
 | 2.5 | In a dim spot, tap **Light on** (if shown). | The flashlight turns on; scanning still works. (iPhones usually do not offer the light in the browser: no button is expected there.) |
@@ -59,6 +59,8 @@ Takes about 20 minutes per phone. Record each result in the table at the end.
 | 3 Manager screens | | | |
 | Time to read a label (typical) | | | |
 
-If a label will not read: move closer so the barcode fills most of the amber box,
-avoid glare on glossy paper, and try the light. A label that still will not read
+If a label will not read: keep it about 20 cm away with only that label inside the amber
+box (the box is the only part read), hold still for a moment, avoid glare on glossy paper,
+and try the light. If the picture looks blurry, move back a little: many iPhones cannot
+focus closer than about 15-20 cm in the browser. A label that still will not read
 can always be typed. Report the phone model, browser version and what was on screen.
