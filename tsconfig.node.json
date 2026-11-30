@@ -1,14 +1,20 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "strict": true,
     "noUnusedLocals": true,
     "skipLibCheck": true,
-    "types": ["node", "vite/client"],
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "noEmit": true
   },
   "include": [
@@ -20,6 +26,7 @@
     "site/vite.config.ts",
     "site/tailwind.config.ts",
     "playwright.site.config.ts",
-    "playwright.site-live.config.ts"
+    "playwright.site-live.config.ts",
+    "supabase/functions/erp-assistant/core.ts"
   ]
 }

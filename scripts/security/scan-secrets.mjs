@@ -45,6 +45,8 @@ export function findSecrets(text, { bundle = false } = {}) {
     if (payload && PRIVILEGED_ROLES.has(payload.role)) findings.push(`JWT with privileged role "${payload.role}"`);
   }
   if (/sb_secret_[A-Za-z0-9_-]{10,}/.test(text)) findings.push('Supabase secret key (sb_secret_…)');
+  if (/sk-ant-[A-Za-z0-9]{2,}-[A-Za-z0-9_-]{20,}/.test(text)) findings.push('Anthropic API key (sk-ant-…)');
+  if (bundle && /ANTHROPIC_API_KEY/.test(text)) findings.push('server-only variable name in the production bundle');
   for (const m of text.matchAll(/postgres(?:ql)?:\/\/([^:\s/@'"`]+):([^@\s'"`]+)@/g)) {
     if (!PLACEHOLDER.test(m[2])) findings.push('database connection string with an inline password');
   }
