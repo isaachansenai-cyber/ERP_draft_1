@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     if (e instanceof AssistantError) return json({ error: e.code }, e.status);
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
       console.error('erp-assistant: the Claude API rejected the key');
-      return json({ error: 'not_configured' }, 503);
+      return json({ error: 'key_rejected' }, 503);
     }
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'busy' }, 429);
     if (e instanceof Anthropic.APIError) {
