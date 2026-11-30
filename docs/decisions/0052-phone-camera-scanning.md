@@ -29,9 +29,16 @@
   - `src/lib/posScan.ts` decides the outcome with the menu buttons' rules: a sellable dish or retail item opens the confirm step (price, available now, the limiting ingredient, how many are already in the order). An ingredient, unknown code, switched-off item, item with no price or item sold out right now is explained instead.
   - Confirming adds the quantity to the unsent draft; the order is accepted as before, and the server still checks stock and prices.
   - Esc closes the confirm step first, then the camera; focus returns to the code box.
+- **Phones (session 3).** Below 640 px, so tablets and desktops are unchanged:
+  - the title bar shows the company name and a **Menu** button; location, account and the screen links open from it, and close on choosing a screen or on Esc;
+  - the POS cart is a full-screen sheet ("← Back to menu") opened from a sticky bottom bar with the item count and estimated total;
+  - accepting an order closes the sheet and scrolls to the accepted order and payment step;
+  - the corner assistant button moves above the bottom bar;
+  - measured at 390 × 844: no sideways scrolling and no control under 44 px.
 - **Tests.**
   - `tests/unit/scanner.test.ts`: decoder, camera errors, repeat guard.
   - `tests/unit/camera-scanner.test.tsx`: component lifecycle with a fake camera, and the confirm step.
   - `scripts/test/make-barcode-video.mjs` writes a label video for Chromium's fake camera. Session 1 used it to check the full pipeline in real Chromium (FG-003 read in about 0.25 s through zxing).
   - `tests/unit/pos-scan.test.ts`: POS scan outcomes.
+  - `tests/e2e/pos-phone.spec.ts`: the phone order flow from Menu to recorded payment, with axe, 44 px and sideways-scroll checks; the discount approval in the cart; the assistant button above the bar.
   - `tests/e2e/pos-camera.spec.ts`: Chromium's fake camera plays an FG-001 or ING-001 label. Covers scan → confirm 2 → close → accept, with the order line checked in the database; Cancel/Esc adds nothing; an ingredient is explained and nothing is added.

@@ -517,3 +517,15 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - typecheck, lint, prettier and `test:unit` clean (3 new POS scan tests);
   - a manual run of the built app in Chromium at phone size (390 px), with the fake camera and a mocked backend, scanned FG-001, confirmed 2, did not re-open for the label still in view, and showed "Added 2 × Brazilian Chicken Strogonoff" with the right total;
   - `tests/e2e/pos-camera.spec.ts` (3 tests, real local database) runs in CI.
+
+## Phone camera scanning, session 3 of 5: phone-friendly POS (2026-11-30)
+
+- Below 640 px (tablets and desktops unchanged):
+  - a compact header with a **Menu** button for location, account and screen links;
+  - the POS cart as a full-screen sheet opened from a sticky bottom bar (item count + estimated total);
+  - accepting closes the sheet and shows the accepted order and payment;
+  - the assistant button sits above the bar.
+- Evidence:
+  - typecheck, lint, prettier and `test:unit` clean;
+  - a manual run of the built app at 390 × 844 with a mocked backend, as an employee and a manager: no sideways scrolling, no control under 44 px, the bar total matched the cart (3 items, $49.30), and accepting closed the sheet and showed the order and payment step;
+  - `tests/e2e/pos-phone.spec.ts` (3 tests, real local database, with axe) runs in CI.
