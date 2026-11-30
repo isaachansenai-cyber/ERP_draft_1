@@ -1,5 +1,5 @@
-import { Suspense } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { navFor } from '../lib/nav';
 import { EXPECTED_SCHEMA_VERSION, useSchemaStatus } from '../lib/schemaVersion';
@@ -40,6 +40,18 @@ export function AppShell() {
   const roles = context?.roles ?? [];
   // Same rule as the managers-only screens: the assistant is for managers and the owner (ADR 0050).
   const showAssistant = Boolean(selectedLocation && selectedLocation.role !== 'employee');
+  // Phones (below 640 px, ADR 0052): location, account and screen links fold into a Menu button.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <SchemaBanner />
@@ -47,47 +59,67 @@ export function AppShell() {
       <header className="border-b border-slate-300 bg-white">
         <div data-testid="title-bar" className="bg-slate-800 text-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-            <p className="mr-auto text-lg font-bold">{context?.company_name ?? 'Meats Around the World'}</p>
-            {roles.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <label htmlFor="location-select" className="text-sm font-semibold">
-                  Location
-                </label>
-                <select
-                  id="location-select"
-                  className="min-h-11 rounded-md border border-slate-500 bg-white px-3 text-base text-slate-950 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
-                  value={selectedLocation?.location_id ?? ''}
-                  onChange={(e) => selectLocation(e.target.value)}
-                >
-                  {roles.map((r) => (
-                    <option key={r.location_id} value={r.location_id}>
-                      {r.location_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-            <p className="text-sm" data-testid="signed-in-as">
-              <span className="font-semibold">{context?.employee?.display_name ?? 'Signed in'}</span>
-              {selectedLocation ? (
-                <span className="ml-2 rounded bg-slate-200 px-2 py-0.5 text-xs font-bold uppercase text-slate-900">
-                  {selectedLocation.role}
-                </span>
-              ) : null}
+            <p className="mr-auto text-base font-bold sm:text-lg">
+              {context?.company_name ?? 'Meats Around the World'}
             </p>
-            <Button variant="secondary" onClick={() => void signOut()}>
-              Sign out
-            </Button>
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="account-menu main-nav"
+              onClick={() => setMenuOpen((o) => !o)}
+              className="min-h-11 rounded-md border border-white/50 px-4 text-sm font-semibold hover:bg-slate-700 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500 sm:hidden"
+            >
+              {menuOpen ? 'Close menu' : 'Menu'}
+            </button>
+            <div
+              id="account-menu"
+              className={`${menuOpen ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-3 sm:flex sm:w-auto`}
+            >
+              {roles.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <label htmlFor="location-select" className="text-sm font-semibold">
+                    Location
+                  </label>
+                  <select
+                    id="location-select"
+                    className="min-h-11 rounded-md border border-slate-500 bg-white px-3 text-base text-slate-950 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500"
+                    value={selectedLocation?.location_id ?? ''}
+                    onChange={(e) => selectLocation(e.target.value)}
+                  >
+                    {roles.map((r) => (
+                      <option key={r.location_id} value={r.location_id}>
+                        {r.location_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              <p className="text-sm" data-testid="signed-in-as">
+                <span className="font-semibold">{context?.employee?.display_name ?? 'Signed in'}</span>
+                {selectedLocation ? (
+                  <span className="ml-2 rounded bg-slate-200 px-2 py-0.5 text-xs font-bold uppercase text-slate-900">
+                    {selectedLocation.role}
+                  </span>
+                ) : null}
+              </p>
+              <Button variant="secondary" onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            </div>
           </div>
         </div>
-        <nav aria-label="Main" className="mx-auto flex max-w-6xl flex-wrap gap-1 px-4">
+        <nav
+          id="main-nav"
+          aria-label="Main"
+          className={`${menuOpen ? 'flex' : 'hidden'} mx-auto max-w-6xl flex-col px-4 py-1 sm:flex sm:flex-row sm:flex-wrap sm:gap-1 sm:py-0`}
+        >
           {navFor(selectedLocation?.role).map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `inline-flex min-h-11 items-center border-b-4 px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500 ${isActive ? 'border-emerald-800 text-emerald-900' : 'border-transparent text-slate-700 hover:text-slate-950'}`
+                `inline-flex min-h-11 items-center border-l-4 px-3 sm:border-b-4 sm:border-l-0 text-sm font-semibold focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-500 ${isActive ? 'border-emerald-800 text-emerald-900' : 'border-transparent text-slate-700 hover:text-slate-950'}`
               }
             >
               {n.label}

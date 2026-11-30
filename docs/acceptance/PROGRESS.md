@@ -495,3 +495,57 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
 - Tools are the existing `STABLE` read functions plus a validated select-only table lookup, all run with the user's own token (RLS and role checks unchanged).
 - Evidence: typecheck, lint, prettier, `test:unit` (113, incl. 12 assistant tests and the new key check in the secret scanner), build + secret scan pass locally. The demo integration test and the e2e spec run in CI (no Docker here). The real Claude API is not called in tests; the function needs its `ANTHROPIC_API_KEY` secret and a deploy on the hosted project (operator, README §6).
 - **Corner launcher (ADR 0051):** the assistant moved from a nav tab to an "Ask the ERP" button in the bottom-right corner of every manager/owner screen, opening a side panel over the right third (full width on tablets); Esc closes it. Same server behaviour and permissions.
+
+## Phone camera scanning, session 1 of 5: scanner foundation (operator request, 2026-11-30)
+
+- Scope change recorded: CLAUDE.md D15 (camera scanning now in scope for the POS, receiving and stock counts; scan-then-confirm), ADR 0052.
+- Built, not yet on any screen:
+  - the Code 128 decoder (browser detector or `@zxing/library`, lazy-loaded, with a local black-and-white second attempt for blurred labels);
+  - camera helpers (problems mapped to messages, a repeat guard, a light toggle);
+  - `CameraScanner`;
+  - `ScanConfirmSheet`;
+  - a label-video generator for Chromium's fake camera.
+- Evidence:
+  - typecheck, lint and prettier clean; `test:unit` 132 passed (19 new: 10 decoder/camera, 9 component);
+  - a manual real-Chromium run with the fake camera read FG-003 in about 0.25 s, confirmed a quantity, did not re-scan the label still in view, and closed on Esc.
+- Vitest's unit project now uses React's automatic JSX runtime, so component tests can render `.tsx`.
+
+## Phone camera scanning, session 2 of 5: POS scan-then-confirm (2026-11-30)
+
+- "Scan with camera" on the POS (ADR 0052): each scan opens a confirm step with the item, price, availability, the limiting ingredient, what is already in the order, and a quantity. Unsellable scans are explained (ingredient, unknown, switched off, no price, sold out). Confirmed quantities go into the unsent draft; the order is accepted as before.
+- Evidence:
+  - typecheck, lint, prettier and `test:unit` clean (3 new POS scan tests);
+  - a manual run of the built app in Chromium at phone size (390 px), with the fake camera and a mocked backend, scanned FG-001, confirmed 2, did not re-open for the label still in view, and showed "Added 2 × Brazilian Chicken Strogonoff" with the right total;
+  - `tests/e2e/pos-camera.spec.ts` (3 tests, real local database) runs in CI.
+
+## Phone camera scanning, session 3 of 5: phone-friendly POS (2026-11-30)
+
+- Below 640 px (tablets and desktops unchanged):
+  - a compact header with a **Menu** button for location, account and screen links;
+  - the POS cart as a full-screen sheet opened from a sticky bottom bar (item count + estimated total);
+  - accepting closes the sheet and shows the accepted order and payment;
+  - the assistant button sits above the bar.
+- Evidence:
+  - typecheck, lint, prettier and `test:unit` clean;
+  - a manual run of the built app at 390 × 844 with a mocked backend, as an employee and a manager: no sideways scrolling, no control under 44 px, the bar total matched the cart (3 items, $49.30), and accepting closed the sheet and showed the order and payment step;
+  - `tests/e2e/pos-phone.spec.ts` (3 tests, real local database, with axe) runs in CI.
+
+## Phone camera scanning, session 4 of 5: receiving and stock counts (2026-11-30)
+
+- Also fixed: PR #18's database check failed because `tests/e2e/pos-camera.spec.ts` set Chromium launch options inside `describe` groups, which Playwright rejects, so no e2e test ran. Each fake-camera label now has its own spec file.
+- "Scan with camera" on the receive-delivery form, draft stock counts and the opening count (managers):
+  - a scan finds the ingredient's line(s), asking which lot or condition when there are several;
+  - the confirmed quantity is added exactly to what is entered;
+  - dishes, items not on the form and unknown codes are explained;
+  - nothing is posted by scanning.
+- Evidence:
+  - typecheck, lint, prettier and `test:unit` clean (4 new);
+  - a manual run of `FormScanButton` in real Chromium at phone size with the fake camera: line picker for two lots, scans of 1200 then 15.5 added to 1215.5, and focus returned to the line;
+  - `tests/e2e/manager-camera.spec.ts` (2 tests, real local database) runs in CI.
+
+## Phone camera scanning, session 5 of 5: handover (2026-11-30)
+
+- The scanner now says on screen that the picture is read on the device only and nothing is recorded, stored or sent (unit test added).
+- axe (WCAG 2.1 A/AA) on the camera screen and both confirm steps (POS, count with line picker): no serious or critical findings (real Chromium, 390 × 844, fake camera).
+- Real-phone checklist for the operator: `docs/ops/phone-scanning-checklist.md` (iPhone Safari + Android Chrome).
+- README, ADR 0052 (with known limits) and the acceptance checklist notes are updated. The real-phone run is still to do, and is marked as such.

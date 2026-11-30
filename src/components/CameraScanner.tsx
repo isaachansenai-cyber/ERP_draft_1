@@ -1,0 +1,218 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  CAMERA_PROBLEM_MESSAGES,
+  cameraAvailability,
+  cameraProblem,
+  createRepeatGuard,
+  openRearCamera,
+  setTorch,
+  stopStream,
+  torchSupported,
+  type CameraProblem,
+} from '../lib/scanner/camera';
+import { createFrameDecoder, type FrameDecoder } from '../lib/scanner/frameDecoder';
+
+// Phone camera scanner for the Code 128 item labels (ADR 0052, CLAUDE.md D15).
+// Full screen on phones, a large dialog on wider screens. Decoding runs on the
+// device; no image is stored or sent. The camera stops when this closes, when
+// the page is hidden (phone locked, app switched) or when the screen changes.
+// While `paused` (the caller shows its confirm step in `children`), frames are
+// not decoded but the camera stays open, so the next scan is instant.
+
+/** How often a frame is decoded (ms). */
+const SCAN_INTERVAL_MS = 150;
+
+export function CameraScanner({
+  title,
+  paused = false,
+  onDetected,
+  onClose,
+  children,
+  getStream = openRearCamera,
+  getDecoder = createFrameDecoder,
+}: {
+  title: string;
+  paused?: boolean;
+  onDetected: (code: string) => void;
+  onClose: () => void;
+  children?: ReactNode;
+  /** Injected in tests. */
+  getStream?: () => Promise<MediaStream>;
+  getDecoder?: () => Promise<FrameDecoder>;
+}) {
+  const headingId = useId();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [status, setStatus] = useState<'starting' | 'scanning' | CameraProblem>('starting');
+  const [track, setTrack] = useState<MediaStreamTrack | null>(null);
+  const [torchOn, setTorchOn] = useState(false);
+  // Latest props for the scanning loop without restarting the camera.
+  const latest = useRef({ paused, onDetected, onClose });
+  latest.current = { paused, onDetected, onClose };
+  const guard = useRef(createRepeatGuard());
+
+  // Start the camera once; stop it on unmount.
+  useEffect(() => {
+    let cancelled = false;
+    let stream: MediaStream | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const video = videoRef.current;
+    const availability = cameraAvailability();
+    if (availability !== 'ok') {
+      setStatus(availability);
+      return;
+    }
+    (async () => {
+      try {
+        stream = await getStream();
+        if (cancelled) return stopStream(stream);
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play().catch(() => undefined); // muted + playsInline: allowed without a gesture
+        setTrack(stream.getVideoTracks()[0] ?? null);
+        const decoder = await getDecoder();
+        if (cancelled) return;
+        setStatus('scanning');
+        const tick = async () => {
+          if (cancelled) return;
+          if (!latest.current.paused && video.readyState >= 2) {
+            try {
+              const code = await decoder.decode(video);
+              if (!cancelled && code && !latest.current.paused && guard.current.accept(code)) {
+                navigator.vibrate?.(60);
+                latest.current.onDetected(code);
+              }
+            } catch {
+              // A frame that cannot be read is simply skipped.
+            }
+          }
+          timer = setTimeout(() => void tick(), SCAN_INTERVAL_MS);
+        };
+        void tick();
+      } catch (error) {
+        if (!cancelled) setStatus(cameraProblem(error));
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      stopStream(stream);
+      if (video) video.srcObject = null;
+    };
+    // The camera is opened once per scanner; injected functions never change in practice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Coming back from the confirm step: a label still in view must not scan again at once.
+  useEffect(() => {
+    if (!paused) guard.current.hold();
+  }, [paused]);
+
+  // Phone locked, tab switched or page left: close (which stops the camera).
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') latest.current.onClose();
+    };
+    const onPageHide = () => latest.current.onClose();
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
+
+  // Esc closes the scanner (the confirm step handles its own Esc while open).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !latest.current.paused) latest.current.onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  const problem = status !== 'starting' && status !== 'scanning' ? status : null;
+
+  // Rendered at the end of <body>, outside any page form or stacking context.
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={headingId}
+      data-print="hide"
+      data-testid="camera-scanner"
+      className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white sm:inset-8 sm:rounded-xl sm:shadow-2xl"
+    >
+      <div className="flex items-center gap-2 px-4 py-3">
+        <h2 id={headingId} className="mr-auto text-lg font-bold">
+          {title}
+        </h2>
+        {track && torchSupported(track) ? (
+          <button
+            type="button"
+            aria-pressed={torchOn}
+            onClick={() => {
+              const next = !torchOn;
+              void setTorch(track, next)
+                .then(() => setTorchOn(next))
+                .catch(() => undefined);
+            }}
+            className="min-h-11 rounded-md border border-white/40 px-3 text-sm font-semibold hover:bg-white/10 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-400"
+          >
+            {torchOn ? 'Light off' : 'Light on'}
+          </button>
+        ) : null}
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          className="min-h-11 rounded-md border border-white/40 px-4 text-sm font-semibold hover:bg-white/10 focus-visible:outline focus-visible:outline-4 focus-visible:outline-amber-400"
+        >
+          Close camera
+        </button>
+      </div>
+      <p className="px-4 pb-2 text-xs text-slate-300" data-testid="camera-privacy">
+        The picture is read on this device only. Nothing is recorded, stored or sent.
+      </p>
+
+      <div className="relative flex-1 overflow-hidden">
+        <video
+          ref={videoRef}
+          muted
+          playsInline
+          aria-hidden="true"
+          className={`h-full w-full object-cover ${problem ? 'hidden' : ''}`}
+        />
+        {!problem ? (
+          // Guide box: a label that fills it reads fastest (ADR 0052).
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-32 w-4/5 max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-lg border-4 border-amber-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]"
+          />
+        ) : null}
+        <p
+          role="status"
+          data-testid="camera-scanner-status"
+          className="absolute inset-x-4 bottom-4 rounded-md bg-slate-950/80 p-3 text-center text-sm"
+        >
+          {problem
+            ? CAMERA_PROBLEM_MESSAGES[problem]
+            : status === 'starting'
+              ? 'Starting the camera…'
+              : paused
+                ? 'Scanned. Confirm the item to continue.'
+                : 'Hold the item label inside the box, about a hand’s width away.'}
+        </p>
+        {children ? (
+          <div className="absolute inset-0 flex items-end justify-center sm:items-center">{children}</div>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
+  );
+}

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { SupplierDetailsForm, SupplierRequestsList } from '../components/SupplierRequests';
+import { FormScanButton } from '../components/FormScanButton';
 import { Badge, Button, Empty, Field, inputClass, Loading, MutationStatus, Notice, QueryError } from '../components/ui';
 import { formatCents, formatDateTime, parseDollarsToCents } from '../lib/format';
 import { supabase } from '../lib/supabase';
@@ -245,6 +246,22 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
       }}
     >
       <h3 className="font-semibold">Receive delivery — enter only what actually arrived</h3>
+      <FormScanButton
+        title="Scan delivered items"
+        context="receiving"
+        lines={open.map((l) => ({
+          key: l.po_line_id,
+          itemId: l.item_id,
+          itemName: l.items?.name ?? l.item_id,
+          label: `${qty(l.pack_base_qty)} ${l.items?.base_unit ?? ''} packs`,
+          detail: `${qty(String(Number(l.ordered_packs) - Number(l.received_packs)))} packs still open.${
+            l.items?.requires_use_by ? ' Use-by date required: enter it on the form.' : ''
+          }`,
+          current: rows[l.po_line_id]?.packs ?? '',
+        }))}
+        unitFor={() => 'packs'}
+        onApply={(key, value) => set(key, { packs: value })}
+      />
       <Field label="Packing slip / reference" htmlFor={`slip-${po.po_id}`}>
         <input id={`slip-${po.po_id}`} className={inputClass} value={slip} onChange={(e) => setSlip(e.target.value)} />
       </Field>
@@ -275,6 +292,7 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
               <td className="p-1">
                 <input
                   aria-label={`${l.item_id} packs received`}
+                  data-scan-key={l.po_line_id}
                   inputMode="decimal"
                   className={`${inputClass} w-20`}
                   value={rows[l.po_line_id]?.packs ?? ''}
