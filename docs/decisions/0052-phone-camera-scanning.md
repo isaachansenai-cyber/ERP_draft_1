@@ -41,4 +41,4 @@
   - `scripts/test/make-barcode-video.mjs` writes a label video for Chromium's fake camera. Session 1 used it to check the full pipeline in real Chromium (FG-003 read in about 0.25 s through zxing).
   - `tests/unit/pos-scan.test.ts`: POS scan outcomes.
   - `tests/e2e/pos-phone.spec.ts`: the phone order flow from Menu to recorded payment, with axe, 44 px and sideways-scroll checks; the discount approval in the cart; the assistant button above the bar.
-  - `tests/e2e/pos-camera.spec.ts`: Chromium's fake camera plays an FG-001 or ING-001 label. Covers scan → confirm 2 → close → accept, with the order line checked in the database; Cancel/Esc adds nothing; an ingredient is explained and nothing is added.
+  - `tests/e2e/pos-camera.spec.ts` and `pos-camera-ingredient.spec.ts`: Chromium's fake camera plays an FG-001 or ING-001 label (one label per file, because browser launch options apply per file). Covers scan → confirm 2 → close → accept, with the order line checked in the database; Cancel/Esc adds nothing; an ingredient is explained and nothing is added.
