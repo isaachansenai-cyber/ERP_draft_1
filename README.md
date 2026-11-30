@@ -1,10 +1,11 @@
-# Meats Around the World ERP (MVP pilot)
+# Meats Around the World ERP (MVP, demo)
 
 This is an internal restaurant ERP for the three Meats Around the World locations: **Provo, Spanish Fork and Salt Lake City**. It links purchasing, a lot-tracked stock ledger, recipe-based order fulfilment through a staff POS, a kitchen/pickup queue and recorded payments to operational reporting. Every stock movement and every cost can be traced back to the document that caused it.
 
 - **Frontend:** React 18, TypeScript (strict) and Vite, built as a static site for GitHub Pages with hash routing.
 - **Backend:** Supabase Auth, Postgres, row-level security and transactional PL/pgSQL RPC functions.
-- **No payment gateway:** payments are *records* of money handled outside the app. The demo marks them "simulated"; the pilot marks them "recorded".
+- **No payment gateway:** payments are *records*, marked "simulated"; no money moves.
+- **Demo only (ADR 0049):** the app runs on the demo database with synthetic data. Reports and planning show operational orders together with six months of synthetic sales history by default. The separate pilot version is retired.
 
 | Document | Purpose |
 |---|---|
@@ -14,7 +15,7 @@ This is an internal restaurant ERP for the three Meats Around the World location
 | [`docs/acceptance/PROGRESS.md`](docs/acceptance/PROGRESS.md) | Per-milestone progress notes, test counts, limitations |
 | [`docs/acceptance/ACCEPTANCE_REPORT.md`](docs/acceptance/ACCEPTANCE_REPORT.md) | Final acceptance report: every check, evidence, limitations, operator actions |
 | [`docs/decisions/`](docs/decisions/) | ADRs 0001–0039 for choices the PRD leaves open |
-| [`docs/ops/pilot-setup.md`](docs/ops/pilot-setup.md) | Pilot setup runbook |
+| [`docs/ops/pilot-setup.md`](docs/ops/pilot-setup.md) | Pilot setup runbook (retired, ADR 0049; kept for reference) |
 | [`docs/demo/README.md`](docs/demo/README.md) | Demo project setup and demo logins |
 | [`docs/ops/deployment.md`](docs/ops/deployment.md) | Supabase projects, GitHub Pages workflow, CI, updates and rollback |
 | [`docs/ops/backup-restore.md`](docs/ops/backup-restore.md) | Backup/restore procedure, the tested local drill and the hosted rehearsal |
@@ -65,7 +66,6 @@ Acceptance checklist today: **33 PASS, 1 PARTIAL** (AC30: the live GitHub Pages 
 | `#/staff/schedule` | managers | Create draft shifts (Denver times), publish, change times (reason needed once published), cancel with a reason. |
 | `#/staff/time` | managers | Hours per staff member per local business date, open-entry exceptions, entries with breaks and correction history; **Correct…** with a mandatory reason. |
 | `#/labels` | managers, owner | Code 128 labels for every item (readable ID, name, base unit), category filter, **Print**, and a scanner test field. |
-| `#/settings/setup` | managers view, owner acts | Pilot setup gates with status, who confirmed and evidence. Confirm/reopen. Enable posting. |
 | `#/settings/taxes-prices` | owner (tax), managers (prices) | Effective-dated tax rates and menu prices. Past values can never be rewritten. |
 | `#/settings/return-policy` | managers view, owner edits | Retail return window and whether unopened shelf-stable returns may go back into stock |
 | `#/settings/staff` | owner (managers view) | Staff records, link invited sign-in accounts, grant/revoke roles |
@@ -99,9 +99,11 @@ Money rules:
 - COGS comes from issue-cost snapshots, less retail COGS reversed by restocks. Post-start cancellations appear only in waste.
 - Refunds count on their own business date. Waste = post-start cancellations + posted waste reports + transit losses (each cost once).
 
-### Pilot vs demo
+### Demo only (ADR 0049)
 
-- **Pilot** (default): payments, refunds and supplier payments are `MANUAL_EXTERNAL`. Nothing operational works until the owner confirms the setup gates and enables posting. Retail returns stay closed until the owner saves a return policy and confirms its gate; restocking returned goods is off unless the owner enables it. Synthetic data is rejected by database triggers.
+The app is used only with the demo database. Reports (Financial Dashboard) and planning default to **all data**: operational orders plus the synthetic sales history (May–October 2026), with a data-source selector to view either one alone. The history covers sales and cost of goods only; stock, waste and supplier figures always come from operational records. The pilot screens are removed. The database still starts in an internal pilot state until the demo setup switches it, and the test suites use that state, so the server-side pilot rules below remain in place but are never reached in the demo.
+
+- **Pilot** (retired, test-only): payments, refunds and supplier payments are `MANUAL_EXTERNAL`. Nothing operational works until the owner confirms the setup gates and enables posting. Retail returns stay closed until the owner saves a return policy and confirms its gate; restocking returned goods is off unless the owner enables it. Synthetic data is rejected by database triggers.
 - **Demo**: a separate project switched to demo mode while empty. It has synthetic fixtures (47 items, 10 customers, 10 role logins, synthetic prices, packs, terms and tax, 126 opening-stock rows posted through the ledger) and six months of read-only synthetic sales history (12,775 orders, $306,820.04 net). Payments, refunds and supplier payments are `SIMULATED`. A synthetic return policy (30 days, restock allowed) is seeded.
 
 ---
@@ -191,7 +193,7 @@ The operator-only functions (`private.bootstrap_owner`, `private.enable_demo_mod
 - Docker (for the local Supabase stack)
 - If `public.ecr.aws` is blocked on your network, set `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io` before running `supabase` commands
 
-### Start a local pilot
+### Fresh local database (pilot state, used by the tests)
 
 ```bash
 npm ci
@@ -222,7 +224,7 @@ Create the first owner (after inviting the Auth user):
 select private.bootstrap_owner('owner@restaurant.example', 'Owner Name');
 ```
 
-The rest of the pilot setup happens in the app (staff, terms, packs, taxes, prices, gates, opening counts, enable posting). See [`docs/ops/pilot-setup.md`](docs/ops/pilot-setup.md).
+For day-to-day use, set up the local demo below instead. The pilot runbook ([`docs/ops/pilot-setup.md`](docs/ops/pilot-setup.md)) is retired (ADR 0049).
 
 ### Local demo
 

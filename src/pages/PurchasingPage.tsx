@@ -707,7 +707,7 @@ function SuppliersPanel({ canEdit, locationId }: { canEdit: boolean; locationId:
         Supplier contacts come from the source list and are <strong>not independently verified</strong>. Missing phone
         numbers stay blank.{' '}
         {canEdit
-          ? 'Enter real contacts, lead times, terms and packs, then confirm the matching gates under Settings → Pilot setup.'
+          ? 'Edit contacts, lead times, terms and packs here.'
           : 'Only the owner edits suppliers. Use “Request change” to send the owner new details a supplier gave you.'}
       </Notice>
       <section aria-labelledby="supplier-requests-heading" className="flex flex-col gap-2">

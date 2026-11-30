@@ -480,3 +480,11 @@ The 12 owner-supplied images replace every placeholder (hero, country tiles, men
 
 Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every photo exists in both sizes with real alt text; every ERP dish and sauce has one); `test:site:e2e` 13 passed (every photo has alt text and loads); `test:site:live` 13 passed; secret scan of both bundles passed. Site-only change: no ERP code or migrations changed.
 
+
+## Header, demo only and history by default (operator request, 2026-11-30)
+
+- **Header (ADR 0048):** the Dashboard tab is now **Financial Dashboard**; the DEMO/PILOT banner is gone; the title row sits on a slate band.
+- **Demo only (ADR 0049, CLAUDE.md D13):** the Pilot setup screen and pilot wording are removed from the staff app; the pilot runbook is retired; Pages deploys demo only. The server-side pilot rules stay as test infrastructure.
+- **History by default (migration 0031):** in the demo, the Financial Dashboard and Planning open on operational + synthetic history ("All data"), with operational-only and history-only options. Read side only: nothing is copied into operational tables.
+- **Acceptance impact:** AC02 (pilot segregation) and the gate checks keep passing through the pilot test suites, but the product no longer ships a pilot. Treat AC02 and the pilot parts of AC34 as not applicable to the shipped app.
+- **Evidence:** typecheck, lint, prettier and `test:unit` (100) pass locally. The database, integration and e2e suites (including the new `013_demo_history_by_default` pgTAP file and `demo-history-default` integration test) run in CI because this environment has no Docker.

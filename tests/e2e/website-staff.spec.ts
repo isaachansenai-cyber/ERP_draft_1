@@ -155,10 +155,6 @@ test('the owner edits website settings, hours, cook times and allergen notes; co
   await query(`insert into public.location_opening_hours (location_id, weekday, opens_at, closes_at)
                values ('LOC-PRO', 7, '12:00', '20:00') on conflict do nothing`);
   await query(`update public.items set prep_minutes = 25 where item_id = 'FG-001'`);
-
-  // The new gate is listed in Pilot setup.
-  await page.goto('./#/settings/setup');
-  await expect(page.getByText('Website ordering ready').first()).toBeVisible();
 });
 
 test('managers can see the Website tab but not change it', async ({ page }) => {

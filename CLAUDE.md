@@ -1,4 +1,4 @@
-# CLAUDE.md — Meats Around the World ERP (MVP pilot)
+# CLAUDE.md — Meats Around the World ERP (MVP, demo)
 
 This file tells the coding agent how to build this repository. Read all of it before writing code, and re-read the relevant section before each milestone.
 
@@ -32,8 +32,8 @@ Cite PRD sections as `PRD §N`. If this file and the PRD disagree, this file win
 
 | # | Topic | Decision |
 |---|---|---|
-| D1 | **Build priority** | **Pilot-first.** Every default is pilot-safe: tenders are `MANUAL_EXTERNAL`, customer-food restocking is off, monetary orders stay disabled until the tax rate and prices are confirmed, and there is no seed or reset path. Demo mode is a separately seeded variant of the same schema. It is required for tests and for AC02/AC23/AC34, but it is never the default. |
-| D2 | **Pilot operating values** | Not available yet. Build **setup gates** (§7) that keep each dependent workflow disabled until the owner enters and confirms real values. Never copy demo values into a pilot database, even as placeholders. |
+| D1 | **Build priority** | **Superseded by D13** (demo only). Original text: **Pilot-first.** Every default is pilot-safe: tenders are `MANUAL_EXTERNAL`, customer-food restocking is off, monetary orders stay disabled until the tax rate and prices are confirmed, and there is no seed or reset path. Demo mode is a separately seeded variant of the same schema. It is required for tests and for AC02/AC23/AC34, but it is never the default. |
+| D2 | **Pilot operating values** | **Superseded by D13** (the pilot is retired). Original text: Not available yet. Build **setup gates** (§7) that keep each dependent workflow disabled until the owner enters and confirms real values. Never copy demo values into a pilot database, even as placeholders. |
 | D3 | **Milestones** | Follow PRD §18, milestones 1 through 5, strictly. Do not start the next milestone until the current one's exit tests pass (§10). |
 | D4 | **Demo logins** | A **local-only Node script** (`scripts/demo/create-demo-users.ts`) creates Supabase Auth users for the 10 role fixtures in `demo_seed.json` and links their memberships. It uses the service-role key from a gitignored env file. It refuses to run unless both of these hold: (a) the target project ref is in `DEMO_PROJECT_REF_ALLOWLIST`, and (b) the database reports `data_mode = 'demo'`. It generates a random password per user on each run and writes them to the gitignored `DEMO_CREDENTIALS.local.md`. No passwords are committed or shared in the public repo. `docs/demo/README.md` explains how to run the script and where the credentials file appears. This script never runs against the pilot. |
 | D5 | **Manager approval on shared tablets** | A **manager PIN override**. Owners and managers set their own PIN of at least 6 digits through an RPC while signed in. Only a bcrypt hash is stored (`pgcrypto` `crypt(..., gen_salt('bf'))`). Approval-requiring RPCs (discounts, post-start cancellation, over-receipt acknowledgement, discrepancy acceptance and refunds started on a shared terminal) take `p_approver_employee_id` and `p_pin`. The server checks the PIN hash, that the approver is an active owner, or a manager at the document's location, and the lockout counter: **5 failures lock the PIN for 15 minutes**. The PIN is never echoed, logged or cached on the client. The audit row records both the signed-in requester and the approving manager. |
@@ -44,6 +44,8 @@ Cite PRD sections as `PRD §N`. If this file and the PRD disagree, this file win
 | D10 | **Pickup code** (gap) | `<LOC short>-<4-digit per-location, per-business-date sequence>`, for example `PRO-0042`. It is generated in the accept-order RPC, unique per (location, business_date). |
 | D11 | **Weighted-average edge case** (gap) | If valued on-hand is ≤ 0 before a receipt, the new average cost equals the receipt unit cost. Count adjustments and non-order waste are costed at the current weighted average. |
 | D12 | **Public pickup website** (scope change, 2026-11-26) | Customer self-ordering **for pickup only** is in scope through a separate public app under `/site` (ADR 0040, `docs/website/BUILD_PLAN.md`). Visitors do not sign in: they call only `public.web_*` functions with the public anon key and read no tables. Web orders go through the same acceptance core as the POS (`channel = 'web'`, system actor `EMP-WEB`). No card fields and no e-mail: demo records a `SIMULATED` tender; the pilot shows "Pay at pickup" and staff record the payment at handover. Gated per location by `web_ordering_enabled`. Customer logins, delivery and real payments stay out of scope. |
+| D13 | **Demo only** (scope change, 2026-11-30) | The app runs only on the demo database (ADR 0049). There is no separate pilot version: the Pilot setup screen is removed, the pilot runbook is retired, and the GitHub Pages workflow targets demo only. A freshly migrated database still starts in the internal `pilot` state until `init-demo-database.ts` switches it, and the test suites rely on that state, so the server-side pilot rules (gates, `MANUAL_EXTERNAL`, synthetic-data guards) stay in place as test infrastructure; do not build new pilot features. Reports and planning default to **combined** data in the demo: operational records plus the synthetic `historical_sales_*` history, read side only (the history is never copied into operational tables). Each screen keeps a selector for operational-only or history-only. |
+| D14 | **Header** (2026-11-30) | No data-mode banner. The title row (company name, location, user and role, sign out) sits on a neutral slate band. The Dashboard tab is called **Financial Dashboard** (ADR 0048). |
 
 ---
 
@@ -211,7 +213,9 @@ grant execute on function ... to authenticated;
 
 ---
 
-## 7. Pilot setup gates (D1/D2)
+## 7. Pilot setup gates (D1/D2) — retired from the UI by D13
+
+The gates below still exist in the database (pre-confirmed in demo) and in the pilot test suites. There is no Pilot setup screen any more.
 
 `pilot_setup_gates(gate_key, location_id nullable, status 'open'|'confirmed', confirmed_by, confirmed_at, evidence_note)`. Only the owner can confirm a gate, via RPC, and confirming one is audited. In demo mode every gate is pre-confirmed by the seed and labeled synthetic.
 
@@ -230,7 +234,7 @@ grant execute on function ... to authenticated;
 | `backup_restore_tested` | Final `posting_enabled` switch |
 | `acceptance_suite_passed` | Final `posting_enabled` switch |
 
-The **Settings → Pilot setup** screen lists every gate with its status, who confirmed it and when, and links to the screen where the value is entered. RPCs raise `setup_gate_closed:<gate>`, and the UI explains what is missing. Never auto-confirm a gate.
+~~The **Settings → Pilot setup** screen lists every gate~~ (removed by D13). RPCs raise `setup_gate_closed:<gate>`, and the UI explains what is missing. Never auto-confirm a gate.
 
 **Pilot database safety:** the pilot has no seed or reset RPC, no demo import, and `data_mode = 'pilot'` set by migration. `reset-demo.ts` and the demo importers must check (a) the project ref against `DEMO_PROJECT_REF_ALLOWLIST` (an env var, never a CLI argument) and (b) `app_settings.data_mode = 'demo'`, and abort otherwise. Test both refusals (AC02).
 
@@ -239,7 +243,7 @@ The **Settings → Pilot setup** screen lists every gate with its status, who co
 ## 8. Frontend rules
 
 - Screens are listed in PRD §13. Route map (hash): `#/login`, `#/dashboard`, `#/pos`, `#/kitchen`, `#/inventory`, `#/catalog`, `#/purchasing`, `#/invoices`, `#/returns`, `#/planning`, `#/serve` (What can we serve), `#/staff`, `#/customers`, `#/labels`, `#/settings`.
-- **A persistent header** shows the location, the signed-in user's role and a **data-mode banner**: "PILOT — real data" or "DEMO — synthetic data". The banner reads `app_settings.data_mode` from the server and never from an env flag.
+- **A persistent header** shows the location and the signed-in user's role on a neutral slate title band. There is no data-mode banner (D14, ADR 0048). Anything that depends on data mode reads `app_settings.data_mode` from the server and never from an env flag.
 - **Every write screen** has loading, empty, validation, unauthorized, conflict (stale version, with a refresh-and-retry path), network-failure and success states (AC32). Build a shared `useRpcMutation` hook that:
   - generates a `request_key` per user intent and keeps it in `sessionStorage` until resolved;
   - disables the submit button while a request is in flight;
@@ -267,7 +271,7 @@ The **Settings → Pilot setup** screen lists every gate with its status, who co
   - If there are fewer than 2 weekday instances, fall back to a trailing 28-day mean.
   - With no history, require a manager forecast.
   - Each forecast shows its method, observation count, window and any override.
-  - **Pilot** forecasts use only pilot operational orders. **Demo** forecasts may use `historical_sales_*`, explicitly labeled.
+  - **Pilot** forecasts use only pilot operational orders. **Demo** forecasts default to operational + `historical_sales_*` combined (D13), explicitly labeled, with operational-only and history-only options.
 - **Netting:** start from available stock (which already excludes reservations and quarantine). Subtract accepted-but-unconsumed order quantities from the forecast **before** exploding the BOM (AC21). Fulfilled orders reduce same-day remaining demand. Open POs count only on their expected date, and late ones are flagged.
 - **Projection:** per ingredient per day, `prior + scheduled receipts − uncovered requirements`, compared against safety stock and ROP. A proposed order date is the shortage date minus the supplier-item lead days, marked late if it falls in the past. Proposals become draft POs only on explicit save.
 - **EOQ:** `sqrt(2DS/H)`, with D in base units per year, S in $ per order and H in $ per base unit per year.

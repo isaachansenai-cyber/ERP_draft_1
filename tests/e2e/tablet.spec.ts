@@ -48,7 +48,6 @@ const MANAGER_ROUTES = [
   '#/staff/schedule',
   '#/staff/time',
   '#/labels',
-  '#/settings/setup',
   '#/settings/taxes-prices',
   '#/settings/return-policy',
   '#/settings/staff',

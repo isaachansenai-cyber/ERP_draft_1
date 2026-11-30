@@ -430,8 +430,8 @@ export function WebsitePanel() {
   return (
     <div className="flex flex-col gap-6">
       <Notice tone="info" title="Public pickup website">
-        These values drive the website. Each location takes online orders only when it is switched on here, has opening
-        hours, and (in the pilot) the owner has confirmed “Website ordering ready” under Pilot setup.
+        These values drive the website. Each location takes online orders only when it is switched on here and has
+        opening hours.
         {PUBLIC_SITE_URL && (
           <>
             {' '}

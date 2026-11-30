@@ -568,7 +568,7 @@ export function PosPage() {
         </div>
       </div>
       {context?.posting_enabled ? null : (
-        <Notice tone="warning">Posting is disabled until the pilot setup gates pass. Orders will be refused.</Notice>
+        <Notice tone="warning">Posting is disabled on this database. Orders will be refused.</Notice>
       )}
     </section>
   );

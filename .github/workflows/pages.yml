@@ -1,7 +1,7 @@
 # Publish the frontend to GitHub Pages. MANUAL ONLY: an operator starts it from
-# the Actions tab and chooses the target project (demo or pilot).
+# the Actions tab. The app runs on the demo project only (ADR 0049).
 #
-# Required GitHub environment variables (Settings → Environments → demo / pilot):
+# Required GitHub environment variables (Settings → Environments → demo):
 #   VITE_SUPABASE_URL       https://<ref>.supabase.co for that project
 #   VITE_SUPABASE_ANON_KEY  that project's publishable/anon key (public by design)
 # Never add a service-role key, secret key or database URL here.
@@ -14,7 +14,7 @@ on:
         description: 'Which Supabase project the build talks to'
         required: true
         type: choice
-        options: [demo, pilot]
+        options: [demo]
 
 permissions:
   contents: read
