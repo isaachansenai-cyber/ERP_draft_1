@@ -27,6 +27,7 @@ interface ReturnLine {
   refunded_quantity: number;
   refunded_net_cents: number;
   returned_quantity: number;
+  remade_quantity: number;
 }
 
 interface OrderForReturn {
@@ -299,6 +300,108 @@ function ReturnForm({ data, locationId, needsApproval, onDone }: FormProps) {
   );
 }
 
+interface RemakeResult {
+  order_number: string;
+  pickup_code: string;
+}
+
+/** Remake meals from a completed order: a manager-approved $0 order goes to the kitchen. */
+function RemakeForm({ data, locationId, needsApproval, onDone }: FormProps) {
+  const meals = data.lines.filter((l) => l.item_type === 'finished_dish');
+  const [units, setUnits] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState('');
+  const [needsNote, setNeedsNote] = useState(false);
+  const [note, setNote] = useState('');
+  const [approval, setApproval] = useState<Approval>(emptyApproval);
+  const [made, setMade] = useState<RemakeResult | null>(null);
+  const remadeSoFar = meals.reduce((t, l) => t + Number(l.remade_quantity ?? 0), 0);
+  const m = useRpcMutation<RemakeResult>('remake_meals', `remake:${data.order.order_id}:${remadeSoFar}`, {
+    onSuccess: (r) => {
+      setMade(r);
+      setUnits({});
+      onDone();
+    },
+  });
+  const lines = meals
+    .filter((l) => Number(units[l.order_line_id] ?? 0) > 0)
+    .map((l) => ({ order_line_id: l.order_line_id, quantity: Number(units[l.order_line_id]) }));
+  const valid =
+    lines.length > 0 &&
+    reason &&
+    (!needsNote || note.trim().length >= 3) &&
+    (!needsApproval || (approval.approverId && approval.pin.length >= 6));
+  if (meals.length === 0) {
+    return <Empty>This order has no meals. Bottled sauces use Retail return or Exchange.</Empty>;
+  }
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-md border border-slate-400 bg-white p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setMade(null);
+        void m.submit({
+          p_order_id: data.order.order_id,
+          p_lines: lines,
+          p_reason_code: reason,
+          p_note: note || undefined,
+          ...approvalArgs(approval, needsApproval),
+        });
+      }}
+    >
+      <h3 className="font-semibold">Remake meals (no charge)</h3>
+      <ul className="flex flex-col gap-1">
+        {meals.map((l) => {
+          const left = l.quantity - Number(l.remade_quantity ?? 0);
+          return (
+            <li key={l.order_line_id} className="flex flex-wrap items-end gap-2 text-sm">
+              <span className="mr-auto">
+                {l.quantity} × {l.name} · already remade {l.remade_quantity ?? 0}
+              </span>
+              <Field label={`Meals to remake (max ${left})`} htmlFor={`rm-${l.order_line_id}`}>
+                <input
+                  id={`rm-${l.order_line_id}`}
+                  inputMode="numeric"
+                  className={`${inputClass} w-24`}
+                  disabled={left <= 0}
+                  value={units[l.order_line_id] ?? ''}
+                  onChange={(e) => setUnits((u) => ({ ...u, [l.order_line_id]: e.target.value.replace(/\D/g, '') }))}
+                />
+              </Field>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-wrap items-end gap-2">
+        <ReasonSelect
+          use="remake"
+          id="remake-reason"
+          value={reason}
+          onChange={(c, n) => {
+            setReason(c);
+            setNeedsNote(n);
+          }}
+        />
+        <Field label={needsNote ? 'Note (required)' : 'Note'} htmlFor="remake-note">
+          <input id="remake-note" className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      </div>
+      {needsApproval ? (
+        <ApprovalFields locationId={locationId} value={approval} onChange={setApproval} idPrefix="remake" />
+      ) : null}
+      <Button type="submit" disabled={!m.canPost || !valid}>
+        Record remake
+      </Button>
+      <Status m={m} text="Remake sent to the kitchen." />
+      {made ? (
+        <Notice tone="success" title={`Remake order ${made.order_number}`}>
+          Pickup code <span className="font-mono font-semibold">{made.pickup_code}</span>. It is on the Kitchen screen
+          at no charge.
+        </Notice>
+      ) : null}
+    </form>
+  );
+}
+
 function ExchangeForm({ data, locationId, needsApproval, onDone }: FormProps) {
   const { entries, editor } = useReturnRows(data);
   const menu = usePosMenu(locationId);
@@ -411,7 +514,7 @@ function OrderActions({ locationId, isManager }: { locationId: string; isManager
   const queryClient = useQueryClient();
   const [lookup, setLookup] = useState('');
   const [submitted, setSubmitted] = useState('');
-  const [mode, setMode] = useState<'refund' | 'return' | 'exchange'>('refund');
+  const [mode, setMode] = useState<'refund' | 'remake' | 'return' | 'exchange'>('refund');
   const order = useQuery({
     queryKey: ['order-for-return', locationId, submitted],
     enabled: submitted.length > 0,
@@ -475,7 +578,7 @@ function OrderActions({ locationId, isManager }: { locationId: string; isManager
           ) : (
             <>
               <div role="tablist" aria-label="Action" className="flex flex-wrap gap-2">
-                {(['refund', 'return', 'exchange'] as const).map((t) => (
+                {(['refund', 'remake', 'return', 'exchange'] as const).map((t) => (
                   <Button
                     key={t}
                     role="tab"
@@ -483,7 +586,13 @@ function OrderActions({ locationId, isManager }: { locationId: string; isManager
                     variant={mode === t ? 'primary' : 'secondary'}
                     onClick={() => setMode(t)}
                   >
-                    {t === 'refund' ? 'Refund' : t === 'return' ? 'Retail return' : 'Exchange'}
+                    {t === 'refund'
+                      ? 'Refund'
+                      : t === 'remake'
+                        ? 'Remake'
+                        : t === 'return'
+                          ? 'Retail return'
+                          : 'Exchange'}
                   </Button>
                 ))}
               </div>
@@ -492,6 +601,8 @@ function OrderActions({ locationId, isManager }: { locationId: string; isManager
               ) : null}
               {mode === 'refund' ? (
                 <RefundForm data={data} locationId={locationId} needsApproval={!isManager} onDone={refresh} />
+              ) : mode === 'remake' ? (
+                <RemakeForm data={data} locationId={locationId} needsApproval={!isManager} onDone={refresh} />
               ) : mode === 'return' ? (
                 <ReturnForm data={data} locationId={locationId} needsApproval={!isManager} onDone={refresh} />
               ) : (
