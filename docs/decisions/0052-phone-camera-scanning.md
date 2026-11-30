@@ -35,10 +35,20 @@
   - accepting an order closes the sheet and scrolls to the accepted order and payment step;
   - the corner assistant button moves above the bottom bar;
   - measured at 390 × 844: no sideways scrolling and no control under 44 px.
+- **Receiving and stock counts (session 4).** Managers only, as before. "Scan with camera" sits on the receive-delivery form, a draft stock count and the opening count.
+  - A scan finds the ingredient's line(s) on that form. When an item has several (lots or conditions in a count), the confirm step asks which one, showing what each already holds.
+  - The confirmed quantity is **added** to what is entered (several cases or shelves accumulate), using exact decimal arithmetic (`decimal.js`); the field can still be edited by hand.
+  - Units follow the form: packs when receiving (the form's unit), base units in counts.
+  - Explained instead of filled: a dish label, an item not on this purchase order or count, an unknown code, or a field that holds text that is not a number.
+  - Use-by dates, lots and costs are still typed on the form; the confirm step reminds when a use-by date is required.
+  - Focus returns to the last line filled. Nothing is posted by scanning.
+  - Operator default (session 4): add rather than replace; receive in packs.
 - **Tests.**
   - `tests/unit/scanner.test.ts`: decoder, camera errors, repeat guard.
   - `tests/unit/camera-scanner.test.tsx`: component lifecycle with a fake camera, and the confirm step.
   - `scripts/test/make-barcode-video.mjs` writes a label video for Chromium's fake camera. Session 1 used it to check the full pipeline in real Chromium (FG-003 read in about 0.25 s through zxing).
   - `tests/unit/pos-scan.test.ts`: POS scan outcomes.
+  - `tests/unit/form-scan.test.ts`: line matching, explanations and exact adding.
+  - `tests/e2e/manager-camera.spec.ts`: with the ING-007 label, receive 2 packs by scan (stock rises by 2 packs), and a count where 1.25 + 0.5 scans add up to 1.75 on the chosen line without posting.
   - `tests/e2e/pos-phone.spec.ts`: the phone order flow from Menu to recorded payment, with axe, 44 px and sideways-scroll checks; the discount approval in the cart; the assistant button above the bar.
   - `tests/e2e/pos-camera.spec.ts` and `pos-camera-ingredient.spec.ts`: Chromium's fake camera plays an FG-001 or ING-001 label (one label per file, because browser launch options apply per file). Covers scan → confirm 2 → close → accept, with the order line checked in the database; Cancel/Esc adds nothing; an ingredient is explained and nothing is added.

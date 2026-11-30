@@ -529,3 +529,16 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - typecheck, lint, prettier and `test:unit` clean;
   - a manual run of the built app at 390 × 844 with a mocked backend, as an employee and a manager: no sideways scrolling, no control under 44 px, the bar total matched the cart (3 items, $49.30), and accepting closed the sheet and showed the order and payment step;
   - `tests/e2e/pos-phone.spec.ts` (3 tests, real local database, with axe) runs in CI.
+
+## Phone camera scanning, session 4 of 5: receiving and stock counts (2026-11-30)
+
+- Also fixed: PR #18's database check failed because `tests/e2e/pos-camera.spec.ts` set Chromium launch options inside `describe` groups, which Playwright rejects, so no e2e test ran. Each fake-camera label now has its own spec file.
+- "Scan with camera" on the receive-delivery form, draft stock counts and the opening count (managers):
+  - a scan finds the ingredient's line(s), asking which lot or condition when there are several;
+  - the confirmed quantity is added exactly to what is entered;
+  - dishes, items not on the form and unknown codes are explained;
+  - nothing is posted by scanning.
+- Evidence:
+  - typecheck, lint, prettier and `test:unit` clean (4 new);
+  - a manual run of `FormScanButton` in real Chromium at phone size with the fake camera: line picker for two lots, scans of 1200 then 15.5 added to 1215.5, and focus returned to the line;
+  - `tests/e2e/manager-camera.spec.ts` (2 tests, real local database) runs in CI.
