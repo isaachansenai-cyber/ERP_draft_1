@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { SupplierRequestsList, useSupplierRequests } from '../components/SupplierRequests';
 import { Badge, Empty, Loading, Notice, QueryError, ScrollRegion } from '../components/ui';
@@ -96,6 +96,72 @@ function ReorderAlertsCard({ locationId }: { locationId: string }) {
   );
 }
 
+interface Tile {
+  label: string;
+  value: string;
+  note?: string;
+}
+
+function money(cents: number | null): string {
+  return cents === null ? '—' : formatCents(cents);
+}
+
+type NumKey = {
+  [K in keyof SummaryRow]-?: NonNullable<SummaryRow[K]> extends number ? K : never;
+}[keyof SummaryRow];
+
+/** Add up one numeric field across the locations; null when no location reports it. */
+function total(rows: SummaryRow[], key: NumKey): number | null {
+  let sum: number | null = null;
+  for (const r of rows) {
+    const v = r[key];
+    if (v !== null && v !== undefined) sum = (sum ?? 0) + Number(v);
+  }
+  return sum;
+}
+
+/** Today's headline numbers for the locations in scope (display-only sums of what the server returned). */
+function todayTiles(rows: SummaryRow[]): Tile[] {
+  const orders = total(rows, 'completed_orders') ?? 0;
+  const net = total(rows, 'net_sales_cents');
+  const samples = total(rows, 'fulfillment_samples') ?? 0;
+  const minutes = rows.reduce(
+    (a, r) => a + Number(r.average_fulfillment_minutes ?? 0) * Number(r.fulfillment_samples ?? 0),
+    0,
+  );
+  const refunded = total(rows, 'recorded_refunds_cents');
+  const refundedOrders = total(rows, 'refunded_orders') ?? 0;
+  const lowStock = total(rows, 'low_stock_items');
+  return [
+    { label: 'Net sales', value: money(net) },
+    { label: 'Orders completed', value: String(orders) },
+    { label: 'Average order', value: net !== null && orders > 0 ? formatCents(Math.round(net / orders)) : '—' },
+    { label: 'Average prep time', value: samples > 0 ? `${Math.round(minutes / samples)} min` : '—' },
+    { label: 'Gross margin', value: money(total(rows, 'gross_margin_cents')) },
+    {
+      label: 'Refunds',
+      value: money(refunded),
+      note: refundedOrders ? `${refundedOrders} order${refundedOrders === 1 ? '' : 's'}` : undefined,
+    },
+    { label: 'Waste cost', value: money(total(rows, 'waste_cost_cents')) },
+    { label: 'Low-stock items', value: lowStock === null ? '—' : String(lowStock) },
+  ];
+}
+
+function TodayTiles({ rows }: { rows: SummaryRow[] }) {
+  return (
+    <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="today-tiles">
+      {todayTiles(rows).map((t) => (
+        <div key={t.label} className="rounded-md bg-paper p-3">
+          <dt className="text-xs text-slate-700">{t.label}</dt>
+          <dd className="text-xl font-bold text-charcoal">{t.value}</dd>
+          {t.note ? <dd className="text-xs text-slate-700">{t.note}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const TODAY_COLUMNS: Array<{ key: keyof SummaryRow; label: string; money?: boolean; sum?: boolean }> = [
   { key: 'completed_orders', label: 'Completed orders', sum: true },
   { key: 'net_sales_cents', label: 'Net sales', money: true, sum: true },
@@ -155,6 +221,9 @@ function TodaySummaryCard({
           {summary.data.locations.length === 0 ? (
             <Empty>No locations in scope.</Empty>
           ) : (
+            <TodayTiles rows={summary.data.locations} />
+          )}
+          {summary.data.locations.length === 0 ? null : (
             <ScrollRegion label="Today’s sales by location">
               <table className="mt-2 w-full border-collapse text-sm">
                 <thead>
@@ -245,37 +314,60 @@ function SupplierRequestsCard() {
   );
 }
 
+/** Shortcuts to the most-used screens. Buttons (not links) so they never duplicate the nav links. */
+function QuickActions({ isManager }: { isManager: boolean }) {
+  const navigate = useNavigate();
+  const actions = [
+    { to: '/pos', label: 'New sale', primary: true },
+    { to: '/kitchen', label: 'Kitchen' },
+    { to: '/returns', label: 'Refunds & returns' },
+    ...(isManager ? [{ to: '/customer-invoices', label: 'Customer invoices' }] : []),
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="quick-actions">
+      {actions.map((a) => (
+        <button
+          key={a.to}
+          type="button"
+          onClick={() => navigate(a.to)}
+          className={`min-h-11 rounded-md border-2 border-emerald-800 px-3 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+            a.primary
+              ? 'bg-emerald-800 text-white hover:bg-emerald-900'
+              : 'bg-white text-emerald-800 hover:bg-emerald-50'
+          }`}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function OverviewPage() {
   const { context, selectedLocation } = useAuth();
 
   if (!context) return <Loading />;
   return (
     <section aria-labelledby="overview-heading" className="flex flex-col gap-6">
-      <div>
-        <h1 id="overview-heading" className="text-2xl font-bold">
-          Overview
-        </h1>
-        <p className="text-sm text-slate-700">Business date {context.business_date} (America/Denver)</p>
+      <h1 id="overview-heading" className="text-2xl font-bold">
+        Overview
+      </h1>
+
+      <div className="flex flex-wrap items-center gap-4 rounded-lg bg-charcoal p-4" data-testid="overview-banner">
+        <img src={`${import.meta.env.BASE_URL}brand/logo.webp`} alt="" className="h-16 w-16 rounded-full" />
+        <div className="min-w-0">
+          <p className="text-xl font-bold text-cream">{context.company_name}</p>
+          <p className="text-sm text-cream">
+            {selectedLocation?.location_name ?? 'No location'} · {selectedLocation?.role ?? 'no location access'} ·{' '}
+            {context.employee?.display_name} · business date {context.business_date}
+          </p>
+        </div>
+        <span className="ml-auto rounded bg-cream px-2 py-1 text-xs font-semibold text-charcoal">
+          {context.posting_enabled ? 'Posting on' : 'Posting off'}
+        </span>
       </div>
 
-      <dl className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-slate-300 bg-white p-4">
-          <dt className="text-sm text-slate-700">Signed in as</dt>
-          <dd className="text-lg font-semibold">{context.employee?.display_name}</dd>
-          <dd className="text-xs text-slate-600">{context.employee?.employee_id}</dd>
-        </div>
-        <div className="rounded-lg border border-slate-300 bg-white p-4">
-          <dt className="text-sm text-slate-700">Location and role</dt>
-          <dd className="text-lg font-semibold">{selectedLocation?.location_name ?? '—'}</dd>
-          <dd className="text-xs uppercase text-slate-600">{selectedLocation?.role ?? 'no location access'}</dd>
-        </div>
-        <div className="rounded-lg border border-slate-300 bg-white p-4">
-          <dt className="text-sm text-slate-700">Operational posting</dt>
-          <dd className="mt-1">
-            {context.posting_enabled ? <Badge tone="good">Enabled</Badge> : <Badge tone="warn">Disabled</Badge>}
-          </dd>
-        </div>
-      </dl>
+      {selectedLocation ? <QuickActions isManager={selectedLocation.role !== 'employee'} /> : null}
 
       {selectedLocation && selectedLocation.role !== 'employee' ? (
         <TodaySummaryCard
