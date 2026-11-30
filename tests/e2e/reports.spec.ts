@@ -103,7 +103,8 @@ test('planning, hours and supplier reports show scope, source and refresh indica
   await signIn(page, 'DEMO-LOC-PRO-MAN-1');
   await page.goto('./#/planning');
   await expect(page.getByTestId('forecast-scope')).toContainText(
-    /demo operational · as of \d{4}-\d{2}-\d{2} .* America\/Denver · refreshed/,
+    // Planning defaults to all data in the demo (ADR 0049).
+    /demo operational \+ historical \(synthetic\) · as of \d{4}-\d{2}-\d{2} .* America\/Denver · refreshed/,
   );
   await page.goto('./#/staff/time');
   await expect(page.getByText(/America\/Denver · refreshed|No recorded time in this range/)).toBeVisible();
