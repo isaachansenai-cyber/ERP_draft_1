@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { navFor } from '../lib/nav';
 import { EXPECTED_SCHEMA_VERSION, useSchemaStatus } from '../lib/schemaVersion';
 import { useOnlineStatus } from '../lib/useOnlineStatus';
+import { AssistantLauncher } from './AssistantPanel';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Button, Loading } from './ui';
 
@@ -37,6 +38,8 @@ export function OfflineBanner() {
 export function AppShell() {
   const { context, selectedLocation, selectLocation, signOut } = useAuth();
   const roles = context?.roles ?? [];
+  // Same rule as the managers-only screens: the assistant is for managers and the owner (ADR 0050).
+  const showAssistant = Boolean(selectedLocation && selectedLocation.role !== 'employee');
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950">
       <SchemaBanner />
@@ -92,13 +95,14 @@ export function AppShell() {
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className={`mx-auto max-w-6xl px-4 pt-6 ${showAssistant ? 'pb-24' : 'pb-6'}`}>
         <ErrorBoundary>
           <Suspense fallback={<Loading label="Loading screen…" />}>
             <Outlet />
           </Suspense>
         </ErrorBoundary>
       </main>
+      {showAssistant ? <AssistantLauncher /> : null}
     </div>
   );
 }

@@ -77,7 +77,8 @@ describe('navigation by role (ADR 0033)', () => {
       expect(labels(role)).toContain('Customer invoices');
       expect(labels(role)).toContain('Labels');
       expect(labels(role)).toContain('Settings & setup');
-      expect(labels(role)).toContain('Ask the ERP');
+      // The assistant is a corner launcher on every screen, not a tab (ADR 0051).
+      expect(labels(role)).not.toContain('Ask the ERP');
       expect(labels(role)).not.toContain('Waste reports');
     }
   });
