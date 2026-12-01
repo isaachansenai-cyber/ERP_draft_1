@@ -46,7 +46,7 @@ export function cameraProblem(error: unknown): CameraProblem {
 export function openRearCamera(nav: Navigator = navigator): Promise<MediaStream> {
   return nav.mediaDevices.getUserMedia({
     audio: false,
-    // Full HD so a label held about 20 cm away still has enough pixels per bar
+    // Full HD so a label held 25-30 cm away still has enough pixels per bar
     // once only the guide-box area is read.
     video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
   });
