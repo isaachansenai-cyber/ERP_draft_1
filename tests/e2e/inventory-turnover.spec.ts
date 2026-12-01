@@ -43,7 +43,9 @@ test('the owner sees average inventory, turnover and days on hand, and why figur
   await expect(page.getByTestId('turnover-scope')).toContainText('2026-07-01 to');
   await expect(page.getByRole('img', { name: /Average inventory at cost by week/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /Inventory turnover, annualised by week/ })).toBeVisible();
-  await expect(page.getByTestId('inventory-turnover').getByRole('status')).toContainText(/Inventory data covers \d+ of the \d+ days/);
+  await expect(page.getByTestId('inventory-turnover').getByRole('status')).toContainText(
+    /Inventory data covers \d+ of the \d+ days/,
+  );
   await expect(tiles).toContainText('—');
 
   // Operational only, one month without stock records: no figures, with the reason.
