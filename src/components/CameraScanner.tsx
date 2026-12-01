@@ -12,7 +12,7 @@ import {
   torchSupported,
   type CameraProblem,
 } from '../lib/scanner/camera';
-import { createFrameDecoder, type FrameDecoder } from '../lib/scanner/frameDecoder';
+import { createFrameDecoder, type DecodeInfo, type FrameDecoder } from '../lib/scanner/frameDecoder';
 import { createSteadyRead, guideRegionInFrame } from '../lib/scanner/region';
 
 // Phone camera scanner for the Code 128 item labels (ADR 0052, CLAUDE.md D15).
@@ -21,9 +21,29 @@ import { createSteadyRead, guideRegionInFrame } from '../lib/scanner/region';
 // the page is hidden (phone locked, app switched) or when the screen changes.
 // While `paused` (the caller shows its confirm step in `children`), frames are
 // not decoded but the camera stays open, so the next scan is instant.
+// With `scandebug=1` in the address, a diagnostics overlay shows what the phone
+// reports and what the decoder sees (ADR 0053).
 
 /** How often a frame is decoded (ms). */
 const SCAN_INTERVAL_MS = 150;
+
+/** Diagnostics overlay (ADR 0053): add `scandebug=1` to the address, e.g. `#/pos?scandebug=1`. */
+export function scanDebugEnabled(loc: Pick<Location, 'hash' | 'search'> = window.location): boolean {
+  return /[?&]scandebug=1(?:&|$)/.test(loc.search) || /[?&]scandebug=1(?:&|$)/.test(loc.hash);
+}
+
+interface Diagnostics {
+  engine: FrameDecoder['engine'];
+  frames: number;
+  reads: number;
+  accepted: number;
+  box: { width: number; height: number };
+  last?: DecodeInfo;
+  lastRead: string | null;
+}
+
+export const SCAN_GUIDANCE =
+  'Hold one label inside the box, about 25–30 cm (10–12 in) away, and keep still for a moment.';
 
 export function CameraScanner({
   title,
@@ -56,6 +76,10 @@ export function CameraScanner({
   // Only codes read the same on consecutive frames count (a glimpse of a neighbouring label does not).
   const steady = useRef(createSteadyRead());
   const guideRef = useRef<HTMLDivElement>(null);
+  // Diagnostics: what the phone reports and what the decoder sees (shown on screen only).
+  const [debug] = useState(() => scanDebugEnabled());
+  const [diag, setDiag] = useState<Diagnostics | null>(null);
+  const previewRef = useRef<HTMLCanvasElement>(null);
 
   // Start the camera once; stop it on unmount.
   useEffect(() => {
@@ -80,6 +104,7 @@ export function CameraScanner({
         const decoder = await getDecoder();
         if (cancelled) return;
         setStatus('scanning');
+        const counts = { frames: 0, reads: 0, accepted: 0, lastRead: null as string | null };
         const tick = async () => {
           if (cancelled) return;
           if (!latest.current.paused && video.readyState >= 2) {
@@ -97,9 +122,34 @@ export function CameraScanner({
                   : undefined;
               const read = await decoder.decode(video, region);
               const code = cancelled || latest.current.paused ? null : steady.current.read(read);
-              if (!cancelled && code && !latest.current.paused && guard.current.accept(code)) {
+              const accepted = !cancelled && code !== null && !latest.current.paused && guard.current.accept(code);
+              if (accepted) {
                 navigator.vibrate?.(60);
                 latest.current.onDetected(code);
+              }
+              if (debug && !cancelled) {
+                counts.frames += 1;
+                if (read) {
+                  counts.reads += 1;
+                  counts.lastRead = read;
+                }
+                if (accepted) counts.accepted += 1;
+                const box = video.getBoundingClientRect();
+                setDiag({
+                  engine: decoder.engine,
+                  ...counts,
+                  box: { width: Math.round(box.width), height: Math.round(box.height) },
+                  last: decoder.last,
+                });
+                // Small on-screen preview of the area read; never kept or sent.
+                const preview = previewRef.current;
+                const area = region ?? { x: 0, y: 0, width: video.videoWidth, height: video.videoHeight };
+                const pctx = preview?.getContext('2d');
+                if (preview && pctx && area.width && area.height) {
+                  preview.width = 240;
+                  preview.height = Math.max(1, Math.round((240 * area.height) / area.width));
+                  pctx.drawImage(video, area.x, area.y, area.width, area.height, 0, 0, preview.width, preview.height);
+                }
               }
             } catch {
               // A frame that cannot be read is simply skipped.
@@ -210,7 +260,7 @@ export function CameraScanner({
           className={`h-full w-full object-cover ${problem ? 'hidden' : ''}`}
         />
         {!problem ? (
-          // Guide box: only what is inside it is read (ADR 0052). Sized for one label held about 20 cm away.
+          // Guide box: what is inside it is read first (ADR 0052, 0053). Sized for one label held 25-30 cm away.
           <div
             aria-hidden="true"
             ref={guideRef}
@@ -229,8 +279,34 @@ export function CameraScanner({
               ? 'Starting the camera…'
               : paused
                 ? 'Scanned. Confirm the item to continue.'
-                : 'Hold one label inside the box, about 20 cm (8 in) away. Cover or fold away labels next to it.'}
+                : SCAN_GUIDANCE}
         </p>
+        {debug && !problem ? (
+          <div
+            data-testid="scan-diagnostics"
+            className="absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded-md bg-black/80 p-2 font-mono text-[11px] leading-snug text-lime-200"
+          >
+            <p>engine {diag?.engine ?? '…'}</p>
+            <p>
+              frame {diag?.last ? `${diag.last.frameWidth}×${diag.last.frameHeight}` : '…'} · shown{' '}
+              {diag ? `${diag.box.width}×${diag.box.height}` : '…'}
+            </p>
+            <p>
+              box area{' '}
+              {diag?.last?.region
+                ? `${diag.last.region.x},${diag.last.region.y} ${diag.last.region.width}×${diag.last.region.height}`
+                : 'whole picture'}
+            </p>
+            <p>
+              frames {diag?.frames ?? 0} · reads {diag?.reads ?? 0} · scans {diag?.accepted ?? 0}
+            </p>
+            <p>
+              last {diag?.last ? `${diag.last.path} ${Math.round(diag.last.ms)} ms raw ${diag.last.raw ?? '—'}` : '…'}
+            </p>
+            <p>last read {diag?.lastRead ?? '—'}</p>
+            <canvas ref={previewRef} aria-hidden="true" className="mt-1 w-40 border border-lime-300/60" />
+          </div>
+        ) : null}
         {children ? (
           <div className="absolute inset-0 flex items-end justify-center sm:items-center">{children}</div>
         ) : null}

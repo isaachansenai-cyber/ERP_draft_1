@@ -38,10 +38,11 @@ body {
   body:has(.label-sheet) header {
     display: none !important;
   }
-  /* Label sheet: 4 across, labels never split between pages. */
+  /* Label sheet: 3 across (each barcode keeps bars about 0.4 mm wide with its
+     full white margin, ADR 0053), labels never split between pages. */
   .label-sheet {
     display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 4mm !important;
   }
   .label {
