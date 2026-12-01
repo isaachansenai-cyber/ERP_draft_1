@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -6,6 +6,7 @@ import { Button, Empty, Field, inputClass, Loading, QueryError, ScrollRegion } f
 import { formatDateTime } from '../lib/format';
 import { callRpc } from '../lib/rpc';
 import { cell, rowsForTab, TABS, toCsv, type SalesSummary } from '../lib/salesSummary';
+import { InventoryTurnoverPanel } from './dashboard/InventoryTurnoverPanel';
 
 export { cell, ACCOUNTING_COLUMNS, rowsForTab, SALES_COLUMNS, TABS, toCsv } from '../lib/salesSummary';
 export type { DashboardTab, SalesSummary, SummaryRow } from '../lib/salesSummary';
@@ -27,6 +28,7 @@ type ReportDateRange = {
 export function DashboardPage() {
   const { context, selectedLocation } = useAuth();
   const { tab } = useParams();
+  const queryClient = useQueryClient();
   const today = context?.business_date ?? '';
   const isEmployee = !context?.is_owner && !context?.roles.some((r) => r.role === 'manager');
   const demo = context?.data_mode === 'demo';
@@ -50,10 +52,15 @@ export function DashboardPage() {
   const from = fromInput ?? defaultFrom;
   const effectiveTo = isEmployee ? from : to;
   const locationIds = scope === 'selected' && selectedLocation ? [selectedLocation.location_id] : undefined;
+  // Inventory turnover (ADR 0054) is cost data: managers and the owner only.
+  const tabs: ReadonlyArray<{ id: string; label: string }> = isEmployee
+    ? TABS
+    : [...TABS, { id: 'inventory', label: 'Inventory turnover' }];
+  const inventoryTab = tab === 'inventory' && !isEmployee;
 
   const summary = useQuery({
     queryKey: ['sales-summary', from, effectiveTo, locationIds?.join(','), source],
-    enabled: Boolean(from && effectiveTo),
+    enabled: Boolean(from && effectiveTo) && !inventoryTab,
     queryFn: () =>
       callRpc<SalesSummary>('get_sales_summary', {
         p_from: from,
@@ -73,8 +80,8 @@ export function DashboardPage() {
     }),
   });
 
-  if (tab !== 'sales' && tab !== 'accounting') return <Navigate to="/dashboard/sales" replace />;
-  const current = TABS.find((t) => t.id === tab)!;
+  if (tab !== 'sales' && tab !== 'accounting' && !inventoryTab) return <Navigate to="/dashboard/sales" replace />;
+  const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   const rows = summary.data ? rowsForTab(summary.data.locations, current.id) : [];
 
   function exportCsv() {
@@ -93,7 +100,7 @@ export function DashboardPage() {
         Financial Dashboard
       </h1>
       <nav aria-label="Dashboard sections" className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <NavLink
             key={t.id}
             to={`/dashboard/${t.id}`}
@@ -169,17 +176,26 @@ export function DashboardPage() {
             Today
           </Button>
         )}
-        <Button variant="secondary" onClick={() => void summary.refetch()}>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void (inventoryTab
+              ? queryClient.invalidateQueries({ queryKey: ['inventory-turnover'] })
+              : summary.refetch())
+          }
+        >
           Refresh
         </Button>
-        {!isEmployee && summary.data ? (
+        {!isEmployee && !inventoryTab && summary.data ? (
           <Button variant="secondary" onClick={exportCsv}>
             Export CSV
           </Button>
         ) : null}
       </form>
 
-      {summary.isPending ? (
+      {inventoryTab ? (
+        <InventoryTurnoverPanel from={from} to={effectiveTo} locationIds={locationIds} source={source} />
+      ) : summary.isPending ? (
         <Loading />
       ) : summary.error ? (
         <QueryError error={summary.error} onRetry={() => void summary.refetch()} />
