@@ -50,6 +50,28 @@ test('all 47 items print as Code 128 labels; the scanner test reads the readable
     await expect(label.locator(`svg[data-barcode="${id}"] rect`).first()).toBeAttached();
     await expect(label).toContainText(id);
   }
+  // ADR 0053: each barcode carries 10 bar widths of white margin in its own picture (the
+  // label's border can never sit inside it) and fits inside its label on screen and in print.
+  const fits = async () => {
+    for (const id of ['ING-001', 'FG-001']) {
+      const label = page.getByTestId(`label-${id}`);
+      const svg = label.locator(`svg[data-barcode="${id}"]`);
+      expect(await svg.locator('g').first().getAttribute('transform')).toMatch(/^translate\(20, /);
+      const l = (await label.boundingBox())!;
+      const b = (await svg.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(l.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(l.x + l.width);
+    }
+  };
+  await fits();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits();
+  await page.emulateMedia({ media: 'print' });
+  await page.setViewportSize({ width: 794, height: 1123 }); // A4 / letter width at 96 dpi
+  await fits();
+  await page.emulateMedia({ media: 'screen' });
+  await page.setViewportSize({ width: 1180, height: 820 });
+
   await page.getByLabel('Category').selectOption({ index: 1 });
   expect(await sheet.locator('li').count()).toBeLessThan(47);
   await page.getByLabel('Category').selectOption('');

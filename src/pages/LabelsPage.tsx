@@ -16,14 +16,37 @@ interface LabelItem {
   barcode_type: string;
 }
 
+/** Bar width in CSS px, and the white margin each side: Code 128 needs 10 bar widths of quiet zone (ADR 0053). */
+export const BAR_WIDTH = 2;
+export const QUIET_ZONE = 10 * BAR_WIDTH;
+
 function Barcode({ value }: { value: string }) {
   const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (ref.current) {
-      JsBarcode(ref.current, value, { format: 'CODE128', displayValue: false, height: 48, width: 2, margin: 0 });
+      // The white margin is part of the barcode itself, so the label's border can never sit inside it.
+      JsBarcode(ref.current, value, {
+        format: 'CODE128',
+        displayValue: false,
+        height: 48,
+        width: BAR_WIDTH,
+        margin: QUIET_ZONE,
+        marginTop: 4,
+        marginBottom: 4,
+        background: '#ffffff',
+      });
     }
   }, [value]);
-  return <svg ref={ref} role="img" aria-label={`Code 128 barcode for ${value}`} data-barcode={value} />;
+  // Scales down to fit its card (never overflows into the next label); keeps its shape.
+  return (
+    <svg
+      ref={ref}
+      role="img"
+      aria-label={`Code 128 barcode for ${value}`}
+      data-barcode={value}
+      className="h-auto max-w-full"
+    />
+  );
 }
 
 function ScannerTest({ items }: { items: LabelItem[] }) {
