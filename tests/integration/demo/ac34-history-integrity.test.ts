@@ -64,7 +64,7 @@ describe('AC34 historical import integrity', () => {
       const r = runScript('scripts/import/import-demo-history.ts', env);
       expect(r.status).toBe(0);
       const out = JSON.parse(r.stdout);
-      expect(out.inserted).toEqual({ orders: 0, lines: 0 });
+      expect(out.inserted).toEqual({ orders: 0, lines: 0, purchase_orders: 0 });
       expect(out.changed).toBe(false);
       expect(await snapshotPublicTables(db)).toEqual(before);
     });

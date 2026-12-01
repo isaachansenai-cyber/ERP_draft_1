@@ -8,7 +8,7 @@ set search_path = public, extensions;
 
 select plan(7);
 
-select is(public.get_schema_version(), 31, 'schema version is the latest migration');
+select ok(public.get_schema_version() >= 31, 'schema version includes 0031 (014 checks the latest)');
 select throws_ok($$select private.require_planning_source('combined')$$, 'P0001', 'validation:source',
   'the combined planning source is refused outside the demo');
 select throws_ok($$select private.require_planning_source('everything')$$, 'P0001', 'validation:source',

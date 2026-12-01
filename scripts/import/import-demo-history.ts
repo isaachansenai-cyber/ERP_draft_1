@@ -235,6 +235,11 @@ export async function importDemoHistory(client: pg.Client) {
     want('net_sales_cents', verification.net_sales_cents, summary.historical_net_sales_cents);
     if (failures.length) throw new Error(`history verification failed: ${failures.join('; ')}`);
 
+    // Demo purchase-order history for the supplier scorecard (migration 0032): built in the database
+    // from the suppliers and this sales-history range; a no-op when it already exists.
+    const { rows: po } = await client.query<{ n: number }>('select private.seed_demo_po_history() as n');
+    const insertedPurchaseOrders = Number(po[0]?.n ?? 0);
+
     const changed = insertedOrders + insertedLines > 0;
     if (changed) {
       await client.query(
@@ -244,7 +249,12 @@ export async function importDemoHistory(client: pg.Client) {
       );
     }
     await client.query('commit');
-    return { dataset_id: datasetId, inserted: { orders: insertedOrders, lines: insertedLines }, changed, verification };
+    return {
+      dataset_id: datasetId,
+      inserted: { orders: insertedOrders, lines: insertedLines, purchase_orders: insertedPurchaseOrders },
+      changed,
+      verification,
+    };
   } catch (err) {
     await client.query('rollback');
     throw err;

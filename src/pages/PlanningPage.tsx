@@ -266,6 +266,96 @@ interface PlanItem {
   below_reorder_point_date: string | null;
 }
 
+const PLAN_DAYS = 28; // 4 weeks: the rubric's weekly MRP view
+
+interface PlanWeek {
+  label: string;
+  from: string;
+  to: string;
+  requirement: number;
+  receipts: number;
+  endProjected: number;
+  short: boolean;
+  orderQty: string | null;
+}
+
+/** Roll the daily projection up into weeks (Week 1 = today + 6 days). */
+function planWeeks(item: PlanItem): PlanWeek[] {
+  const weeks: PlanWeek[] = [];
+  for (let w = 0; w * 7 < item.days.length; w += 1) {
+    const days = item.days.slice(w * 7, w * 7 + 7);
+    const first = days[0]!;
+    const last = days[days.length - 1]!;
+    const orderDate = item.proposed_order_date;
+    const orderThisWeek =
+      item.proposed_quantity !== null &&
+      orderDate !== null &&
+      (w === 0 ? orderDate <= last.date : orderDate >= first.date && orderDate <= last.date);
+    weeks.push({
+      label: `Week ${w + 1}`,
+      from: first.date,
+      to: last.date,
+      requirement: days.reduce((a, d) => a + Number(d.requirement), 0),
+      receipts: days.reduce((a, d) => a + Number(d.receipts), 0),
+      endProjected: Number(last.projected),
+      short: days.some((d) => Number(d.projected) < Number(item.safety_stock ?? 0)),
+      orderQty: orderThisWeek ? item.proposed_quantity : null,
+    });
+  }
+  return weeks;
+}
+
+const round3 = (n: number) => String(Math.round(n * 1000) / 1000);
+
+function WeeklyPlanTable({ item }: { item: PlanItem }) {
+  return (
+    <ScrollRegion label={`${item.name}: 4-week plan`}>
+      <table className="w-full border-collapse text-xs" data-testid={`plan-weeks-${item.item_id}`}>
+        <thead>
+          <tr className="border-b border-slate-300 text-left">
+            <th scope="col" className="p-1">
+              Week
+            </th>
+            <th scope="col" className="p-1">
+              Needed ({item.base_unit})
+            </th>
+            <th scope="col" className="p-1">
+              Arriving on open POs
+            </th>
+            <th scope="col" className="p-1">
+              Projected on hand (end of week)
+            </th>
+            <th scope="col" className="p-1">
+              Suggested order
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {planWeeks(item).map((w) => (
+            <tr key={w.from} className={`border-b border-slate-100 ${w.short ? 'bg-red-50' : ''}`}>
+              <th scope="row" className="p-1 text-left font-semibold">
+                {w.label}{' '}
+                <span className="font-normal text-slate-700">
+                  ({w.from} – {w.to})
+                </span>
+              </th>
+              <td className="p-1">{qty(round3(w.requirement))}</td>
+              <td className="p-1">{qty(round3(w.receipts))}</td>
+              <td className={`p-1 ${w.short ? 'font-semibold text-red-800' : ''}`}>
+                {qty(round3(w.endProjected))}
+                {w.short ? ' · short' : ''}
+              </td>
+              <td className="p-1">
+                {w.orderQty !== null ? `${qty(w.orderQty)} ${item.base_unit} by ${item.proposed_order_date}` : '—'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
+  );
+}
+
 function ProposalButton({
   locationId,
   item,
@@ -317,7 +407,7 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
         'get_replenishment_plan',
         {
           p_location_id: locationId,
-          p_days: 14,
+          p_days: PLAN_DAYS,
           p_source: source,
         },
       ),
@@ -347,7 +437,7 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
             {plan.data.data_label} · from {plan.data.as_of} · refreshed {formatDateTime(plan.data.refreshed_at)}
           </p>
           {plan.data.items.filter((i) => !onlyShort || i.shortage_date).length === 0 ? (
-            <Empty>No projected shortages in the next 14 days.</Empty>
+            <Empty>No projected shortages in the next 4 weeks.</Empty>
           ) : (
             <ul className="flex flex-col gap-2">
               {plan.data.items
@@ -362,8 +452,10 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
                       <span className="font-mono">{i.item_id}</span> <span className="font-semibold">{i.name}</span> ·
                       available {qty(i.available_now)} {i.base_unit} · safety{' '}
                       {qty(i.safety_stock) === '—' ? '0' : qty(i.safety_stock)} · ROP {qty(i.reorder_point)} (suggested{' '}
-                      {qty(i.suggested_reorder_point)}) · lead {i.lead_days ?? '—'} d{' '}
-                      {i.lead_time_basis ? <Badge tone="warn">{i.lead_time_basis}</Badge> : null}
+                      {qty(i.suggested_reorder_point)}) · quoted lead {i.lead_days ?? '—'} d{' '}
+                      {i.lead_time_basis ? (
+                        <span className="text-xs">(quoted; {i.lead_time_basis.toLowerCase()})</span>
+                      ) : null}
                     </p>
                     {i.shortage_date ? (
                       <p>
@@ -383,6 +475,7 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
                         {i.late_receipts.map((l) => `${l.po_number} ${l.expected_date ?? 'no date'}`).join(', ')}
                       </p>
                     ) : null}
+                    <WeeklyPlanTable item={i} />
                     <details>
                       <summary className="min-h-11 cursor-pointer py-2 text-xs">Daily projection</summary>
                       <table className="text-xs">
@@ -708,6 +801,150 @@ function SettingsPanel({ locationId, demo }: { locationId: string; demo: boolean
   );
 }
 
+interface ReviewStatus {
+  review_every_days: number;
+  today: string;
+  last_review_date: string | null;
+  next_due_date: string;
+  overdue: boolean;
+  items_below_reorder_point: number;
+  recent: Array<{
+    review_id: string;
+    business_date: string;
+    reviewed_at: string;
+    reviewer_name: string;
+    items_below_reorder_point: number;
+    note: string | null;
+  }>;
+}
+
+interface ReviewAlerts {
+  locations: Array<{
+    location_id: string;
+    items: Array<{
+      item_id: string;
+      name: string;
+      base_unit: string;
+      available: string;
+      reorder_point: string;
+      on_order: string;
+      next_expected_date: string | null;
+    }>;
+  }>;
+}
+
+/**
+ * Periodic manual review (every 7 days): the manager walks the items at or below their reorder point,
+ * checks the 4-week projection and EOQ, places orders if needed, then records the review.
+ */
+function WeeklyReviewPanel({ locationId }: { locationId: string }) {
+  const queryClient = useQueryClient();
+  const [note, setNote] = useState('');
+  const status = useQuery({
+    queryKey: ['inventory-review', locationId],
+    queryFn: () => callRpc<ReviewStatus>('get_inventory_review_status', { p_location_id: locationId }),
+  });
+  const alerts = useQuery({
+    queryKey: ['reorder-alerts'],
+    queryFn: () => callRpc<ReviewAlerts>('get_reorder_alerts', {}),
+  });
+  const m = useRpcMutation('record_inventory_review', `inventory-review:${locationId}`, {
+    onSuccess: () => {
+      setNote('');
+      void queryClient.invalidateQueries({ queryKey: ['inventory-review', locationId] });
+    },
+  });
+  if (status.isPending) return <Loading />;
+  if (status.error) return <QueryError error={status.error} onRetry={() => void status.refetch()} />;
+  const st = status.data;
+  const items = alerts.data?.locations.find((l) => l.location_id === locationId)?.items ?? [];
+  return (
+    <div className="flex flex-col gap-3" data-testid="weekly-review">
+      <Notice tone="info" title="Periodic review">
+        Every {st.review_every_days} days a manager reviews stock: check each item at or below its reorder point, look
+        at the 4-week projection and the EOQ, order what is needed, then mark the review done. Reorder-point alerts
+        still run all the time; this is the scheduled check on top of them.
+      </Notice>
+      <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="review-due">
+        {st.last_review_date ? `Last reviewed ${st.last_review_date}` : 'Not reviewed yet'} · next review due{' '}
+        {st.next_due_date} {st.overdue ? <Badge tone="bad">Review due</Badge> : <Badge tone="good">Up to date</Badge>}
+      </p>
+      <section className="rounded-md border border-slate-300 bg-white p-3" aria-labelledby="review-items-heading">
+        <h2 id="review-items-heading" className="text-base font-semibold">
+          Items at or below reorder point ({items.length})
+        </h2>
+        {alerts.isPending ? (
+          <Loading />
+        ) : alerts.error ? (
+          <QueryError error={alerts.error} onRetry={() => void alerts.refetch()} />
+        ) : items.length === 0 ? (
+          <Empty>Nothing is at or below its reorder point.</Empty>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            {items.map((i) => (
+              <li key={i.item_id} className="border-b border-slate-200 pb-1">
+                <span className="font-mono">{i.item_id}</span> <span className="font-semibold">{i.name}</span> ·
+                available {qty(i.available)} {i.base_unit} · reorder point {qty(i.reorder_point)} · on order{' '}
+                {qty(i.on_order)}
+                {i.next_expected_date ? ` (next ${i.next_expected_date})` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-slate-700">
+          Next: check{' '}
+          <NavLink to="/planning/projection" className="underline">
+            the 4-week plan
+          </NavLink>{' '}
+          for suggested order quantities and order-by dates, and{' '}
+          <NavLink to="/planning/settings" className="underline">
+            each item’s EOQ
+          </NavLink>
+          .
+        </p>
+      </section>
+      <form
+        className="flex flex-col gap-2 rounded-md border border-slate-300 bg-white p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void m.submit({ p_location_id: locationId, p_note: note || undefined });
+        }}
+      >
+        <Field label="Review note (optional)" htmlFor="review-note">
+          <input
+            id="review-note"
+            className={inputClass}
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Field>
+        <Button type="submit" disabled={!m.canPost}>
+          Mark this week’s review done
+        </Button>
+        <Status m={m} text="Review recorded. The next one is due in 7 days." />
+      </form>
+      <section aria-labelledby="review-history-heading">
+        <h2 id="review-history-heading" className="text-base font-semibold">
+          Recent reviews
+        </h2>
+        {st.recent.length === 0 ? (
+          <Empty>No reviews recorded yet.</Empty>
+        ) : (
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            {st.recent.map((r) => (
+              <li key={r.review_id}>
+                {r.business_date} · {r.reviewer_name} · {r.items_below_reorder_point} item(s) at or below reorder point
+                {r.note ? ` · ${r.note}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export function PlanningPage() {
   const { selectedLocation, context } = useAuth();
   const { tab } = useParams();
@@ -719,7 +956,7 @@ export function PlanningPage() {
       </Notice>
     );
   const current = tab ?? 'forecast';
-  if (!['forecast', 'projection', 'settings'].includes(current)) return <Navigate to="/planning" replace />;
+  if (!['forecast', 'projection', 'settings', 'review'].includes(current)) return <Navigate to="/planning" replace />;
   const demo = context.data_mode === 'demo';
   return (
     <section aria-labelledby="planning-heading" className="flex flex-col gap-4">
@@ -731,6 +968,7 @@ export function PlanningPage() {
           { id: 'forecast', to: '/planning', label: 'Forecast' },
           { id: 'projection', to: '/planning/projection', label: 'Ingredient projection' },
           { id: 'settings', to: '/planning/settings', label: 'ROP / EOQ settings' },
+          { id: 'review', to: '/planning/review', label: 'Weekly review' },
         ].map((t) => (
           <NavLink
             key={t.id}
@@ -748,6 +986,8 @@ export function PlanningPage() {
         <ForecastPanel locationId={selectedLocation.location_id} demo={demo} today={context.business_date} />
       ) : current === 'projection' ? (
         <ProjectionPanel locationId={selectedLocation.location_id} demo={demo} today={context.business_date} />
+      ) : current === 'review' ? (
+        <WeeklyReviewPanel locationId={selectedLocation.location_id} />
       ) : (
         <SettingsPanel locationId={selectedLocation.location_id} demo={demo} />
       )}

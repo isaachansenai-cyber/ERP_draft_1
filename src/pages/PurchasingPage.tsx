@@ -4,8 +4,20 @@ import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { SupplierDetailsForm, SupplierRequestsList } from '../components/SupplierRequests';
 import { FormScanButton } from '../components/FormScanButton';
-import { Badge, Button, Empty, Field, inputClass, Loading, MutationStatus, Notice, QueryError } from '../components/ui';
+import {
+  Badge,
+  Button,
+  Empty,
+  Field,
+  inputClass,
+  Loading,
+  MutationStatus,
+  Notice,
+  QueryError,
+  ScrollRegion,
+} from '../components/ui';
 import { formatCents, formatDateTime, parseDollarsToCents } from '../lib/format';
+import { callRpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import { useRpcMutation } from '../lib/useRpcMutation';
 import { qty } from './InventoryPage';
@@ -60,8 +72,74 @@ interface PurchaseOrder {
   version: number;
   expected_date: string | null;
   created_at: string;
+  close_reason: string | null;
   suppliers: { name: string } | null;
   purchase_order_lines: PoLine[];
+  receipts: Array<{ receipt_number: string; business_date: string }>;
+}
+
+/** Where a supplier's quoted lead time came from (demo quotes are set from the team's industry benchmarks). */
+function quoteSource(basis: string | null): string {
+  if (!basis) return 'demo quote';
+  if (/owner-entered/i.test(basis)) return basis;
+  return `demo quote, based on ${basis.toLowerCase()}`;
+}
+
+const DAY_MS = 86_400_000;
+function addDays(isoDate: string, days: number): string {
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+function daysBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY_MS);
+}
+
+/** Rubric wording for PO status: Order sent → Received → Closed. */
+function poStatusLabel(po: PurchaseOrder, closed = false): string {
+  switch (po.status) {
+    case 'draft':
+      return 'Draft';
+    case 'submitted':
+      return 'Order sent';
+    case 'partially_received':
+      return 'Partially received';
+    case 'received':
+      if (closed) return 'Closed (invoice paid)';
+      return po.close_reason ? 'Closed (rest not coming)' : 'Received';
+    case 'cancelled':
+      return 'Cancelled';
+    default:
+      return po.status.replace('_', ' ');
+  }
+}
+
+/** Actual receipt date vs the expected date: on time, early or late. */
+function ReceiptTiming({ po }: { po: PurchaseOrder }) {
+  const dates = [...new Set(po.receipts.map((r) => r.business_date))].sort();
+  if (dates.length === 0) return null;
+  return (
+    <ul className="mt-1 flex flex-col text-xs" data-testid={`po-timing-${po.po_number}`}>
+      {dates.map((d) => {
+        if (!po.expected_date) return <li key={d}>Received {d} · no expected date to compare</li>;
+        const diff = daysBetween(po.expected_date, d);
+        return (
+          <li key={d}>
+            Received {d} · expected {po.expected_date} ·{' '}
+            {diff === 0 ? (
+              <span className="font-semibold text-green-800">on time</span>
+            ) : diff < 0 ? (
+              <span className="font-semibold text-green-800">
+                {-diff} day{diff === -1 ? '' : 's'} early
+              </span>
+            ) : (
+              <span className="font-semibold text-red-800">
+                {diff} day{diff === 1 ? '' : 's'} late
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function useSuppliers() {
@@ -95,12 +173,15 @@ function CreatePurchaseOrder({
   suppliers: Supplier[];
   onCreated: () => void;
 }) {
+  const { context } = useAuth();
   const [supplierId, setSupplierId] = useState('');
-  const [expected, setExpected] = useState('');
+  // null = use the date calculated from lead time; a string = the user typed their own date.
+  const [expectedInput, setExpected] = useState<string | null>(null);
   const [packs, setPacks] = useState<Record<string, string>>({});
   const m = useRpcMutation('create_purchase_order', `create-po:${locationId}`, {
     onSuccess: () => {
       setPacks({});
+      setExpected(null);
       onCreated();
     },
   });
@@ -109,6 +190,13 @@ function CreatePurchaseOrder({
   const lines = Object.entries(packs)
     .filter(([, v]) => Number(v) > 0)
     .map(([id, v]) => ({ supplier_item_id: id, packs: v }));
+  // Expected receipt date = today + the longest supplier lead time among the items being ordered.
+  const leadDays = orderable
+    .filter((si) => Number(packs[si.supplier_item_id] ?? 0) > 0 && si.procurement_lead_days !== null)
+    .reduce<number | null>((max, si) => Math.max(max ?? 0, si.procurement_lead_days ?? 0), null);
+  const today = context?.business_date ?? '';
+  const calculated = today && leadDays !== null ? addDays(today, leadDays) : '';
+  const expected = expectedInput ?? calculated;
   return (
     <form
       className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-4"
@@ -133,6 +221,7 @@ function CreatePurchaseOrder({
             onChange={(e) => {
               setSupplierId(e.target.value);
               setPacks({});
+              setExpected(null);
             }}
           >
             <option value="">Choose…</option>
@@ -151,6 +240,22 @@ function CreatePurchaseOrder({
             value={expected}
             onChange={(e) => setExpected(e.target.value)}
           />
+          <p className="text-xs text-slate-700" data-testid="po-expected-basis">
+            {expectedInput !== null && expectedInput !== calculated ? (
+              <>
+                Entered by hand.{' '}
+                {calculated ? (
+                  <button type="button" className="underline" onClick={() => setExpected(null)}>
+                    Use calculated date ({calculated})
+                  </button>
+                ) : null}
+              </>
+            ) : leadDays !== null ? (
+              `Calculated: today + ${leadDays} day${leadDays === 1 ? '' : 's'} (longest supplier lead time on this order).`
+            ) : (
+              'Fills in from the supplier lead time once you enter packs.'
+            )}
+          </p>
         </Field>
       </div>
       {supplier && orderable.length === 0 ? (
@@ -165,7 +270,7 @@ function CreatePurchaseOrder({
               <th className="p-1">Item</th>
               <th className="p-1">Pack</th>
               <th className="p-1">Pack cost</th>
-              <th className="p-1">Lead time</th>
+              <th className="p-1">Quoted lead time</th>
               <th className="p-1">Packs to order</th>
             </tr>
           </thead>
@@ -181,7 +286,7 @@ function CreatePurchaseOrder({
                 <td className="p-1">{formatCents(si.pack_cost_cents)}</td>
                 <td className="p-1">
                   {si.procurement_lead_days ?? '—'} d{' '}
-                  <span className="text-xs">({si.lead_time_basis ?? 'unknown'})</span>
+                  <span className="text-xs">({quoteSource(si.lead_time_basis)})</span>
                 </td>
                 <td className="p-1">
                   <input
@@ -349,7 +454,7 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
   );
 }
 
-function PoCard({ po, onChange }: { po: PurchaseOrder; onChange: () => void }) {
+function PoCard({ po, onChange, closed = false }: { po: PurchaseOrder; onChange: () => void; closed?: boolean }) {
   const [receiving, setReceiving] = useState(false);
   const [reason, setReason] = useState('');
   const submit = useRpcMutation('submit_purchase_order', `submit-po:${po.po_id}:${po.version}`, {
@@ -366,13 +471,14 @@ function PoCard({ po, onChange }: { po: PurchaseOrder; onChange: () => void }) {
           {po.po_number} · {po.suppliers?.name}
         </p>
         <Badge tone={po.status === 'received' ? 'good' : po.status === 'cancelled' ? 'bad' : 'neutral'}>
-          {po.status.replace('_', ' ')}
+          {poStatusLabel(po, closed)}
         </Badge>
       </div>
       <p className="text-xs text-slate-600">
         Created {formatDateTime(po.created_at)}
         {po.expected_date ? ` · expected ${po.expected_date}` : ''}
       </p>
+      <ReceiptTiming po={po} />
       <table className="mt-2 w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-slate-300 text-left">
@@ -474,7 +580,7 @@ function PurchaseOrders({ locationId }: { locationId: string }) {
       const { data, error } = await supabase
         .from('purchase_orders')
         .select(
-          'po_id, po_number, supplier_id, status, version, expected_date, created_at, suppliers(name), purchase_order_lines(po_line_id, line_no, item_id, ordered_packs, received_packs, cancelled_packs, pack_base_qty, pack_cost_cents, items!purchase_order_lines_item_id_fkey(name, base_unit, requires_use_by))',
+          'po_id, po_number, supplier_id, status, version, expected_date, created_at, close_reason, suppliers(name), receipts(receipt_number, business_date), purchase_order_lines(po_line_id, line_no, item_id, ordered_packs, received_packs, cancelled_packs, pack_base_qty, pack_cost_cents, items!purchase_order_lines_item_id_fkey(name, base_unit, requires_use_by))',
         )
         .eq('location_id', locationId)
         .order('created_at', { ascending: false })
@@ -483,6 +589,12 @@ function PurchaseOrders({ locationId }: { locationId: string }) {
       return data as unknown as PurchaseOrder[];
     },
   });
+  // Received POs whose every received line is on a paid supplier invoice show as "Closed".
+  const closed = useQuery({
+    queryKey: ['purchase-orders', locationId, 'closed'],
+    queryFn: () => callRpc<{ po_ids: string[] }>('get_closed_purchase_orders', { p_location_id: locationId }),
+  });
+  const closedIds = new Set(closed.data?.po_ids ?? []);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['purchase-orders', locationId] });
     void queryClient.invalidateQueries({ queryKey: ['stock', locationId] });
@@ -507,7 +619,7 @@ function PurchaseOrders({ locationId }: { locationId: string }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {pos.data.map((po) => (
-            <PoCard key={`${po.po_id}:${po.version}`} po={po} onChange={refresh} />
+            <PoCard key={`${po.po_id}:${po.version}`} po={po} onChange={refresh} closed={closedIds.has(po.po_id)} />
           ))}
         </ul>
       )}
@@ -587,11 +699,11 @@ function PackEditor({ si, canEdit }: { si: SupplierItem; canEdit: boolean }) {
           <Badge tone="bad">Not entered</Badge>
         )}{' '}
         <span className="text-xs">
-          Lead time {si.procurement_lead_days ?? '—'} d{' '}
+          Quoted lead time {si.procurement_lead_days ?? '—'} d{' '}
           {si.lead_updated_at ? (
             <Badge tone="good">Owner-entered {formatDateTime(si.lead_updated_at)}</Badge>
           ) : (
-            <>({si.lead_time_basis ?? 'unknown'}; not a supplier quote)</>
+            <>({quoteSource(si.lead_time_basis)})</>
           )}
         </span>
       </p>
@@ -734,6 +846,7 @@ function SuppliersPanel({ canEdit, locationId }: { canEdit: boolean; locationId:
         </h2>
         <SupplierRequestsList status={canEdit ? 'pending' : undefined} compact={!canEdit} />
       </section>
+      {canEdit ? <AddSupplierForm /> : null}
       <ul className="flex flex-col gap-3">
         {suppliers.data.map((s) => (
           <li key={s.supplier_id} className="rounded-md border border-slate-300 bg-white p-3">
@@ -747,9 +860,375 @@ function SuppliersPanel({ canEdit, locationId }: { canEdit: boolean; locationId:
                 <PackEditor key={si.supplier_item_id} si={si} canEdit={canEdit} />
               ))}
             </ul>
+            {canEdit ? <AddSupplierItemForm supplier={s} /> : null}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Owner: add a new supplier with contact info and payment terms (e.g. 30 = Net 30). */
+function AddSupplierForm() {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [terms, setTerms] = useState('30');
+  const [buys, setBuys] = useState('');
+  const m = useRpcMutation<{ supplier_id: string }>('create_supplier', 'create-supplier', {
+    onSuccess: () => {
+      setName('');
+      setPhone('');
+      setEmail('');
+      setAddress('');
+      setTerms('30');
+      setBuys('');
+      void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+      void queryClient.invalidateQueries({ queryKey: ['supplier-scorecard'] });
+    },
+  });
+  const termsOk = /^\d{1,3}$/.test(terms.trim()) || terms.trim() === '';
+  return (
+    <details className="rounded-md border border-slate-300 bg-white p-3" data-testid="add-supplier">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">Add a new supplier</summary>
+      <form
+        className="mt-2 flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void m.submit({
+            p_name: name,
+            p_phone: phone || undefined,
+            p_contact_email: email || undefined,
+            p_address: address || undefined,
+            p_payment_terms_days: terms.trim() === '' ? undefined : Number(terms),
+            p_what_we_buy: buys || undefined,
+          });
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Supplier name" htmlFor="new-sup-name">
+            <input id="new-sup-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label="Phone" htmlFor="new-sup-phone">
+            <input
+              id="new-sup-phone"
+              className={inputClass}
+              inputMode="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </Field>
+          <Field label="Contact e-mail" htmlFor="new-sup-email">
+            <input
+              id="new-sup-email"
+              type="email"
+              className={inputClass}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Field label="Address" htmlFor="new-sup-address">
+            <input
+              id="new-sup-address"
+              className={inputClass}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </Field>
+          <Field label="Payment terms (days; 30 = Net 30)" htmlFor="new-sup-terms">
+            <input
+              id="new-sup-terms"
+              inputMode="numeric"
+              className={inputClass}
+              value={terms}
+              onChange={(e) => setTerms(e.target.value)}
+            />
+          </Field>
+          <Field label="What we buy from them" htmlFor="new-sup-buys">
+            <input id="new-sup-buys" className={inputClass} value={buys} onChange={(e) => setBuys(e.target.value)} />
+          </Field>
+        </div>
+        <p className="text-xs text-slate-700">
+          After adding the supplier, add the items they sell (pack, cost and quoted lead time) on their card below.
+        </p>
+        <Button type="submit" disabled={!m.canPost || name.trim().length < 2 || !termsOk}>
+          Add supplier
+        </Button>
+        <MutationStatus
+          state={m.state}
+          successText="Supplier added."
+          onRetry={() => void m.retry()}
+          onCheckAgain={() => void m.checkAgain()}
+        />
+      </form>
+    </details>
+  );
+}
+
+interface PurchasableItem {
+  item_id: string;
+  name: string;
+  base_unit: string;
+}
+
+/** Owner: record an item this supplier sells, with its pack, pack cost and quoted lead time. */
+function AddSupplierItemForm({ supplier }: { supplier: Supplier }) {
+  const queryClient = useQueryClient();
+  const [itemId, setItemId] = useState('');
+  const [packDesc, setPackDesc] = useState('');
+  const [packQty, setPackQty] = useState('');
+  const [packCost, setPackCost] = useState('');
+  const [lead, setLead] = useState('');
+  const items = useQuery({
+    queryKey: ['purchasable-items'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('items')
+        .select('item_id, name, base_unit')
+        .neq('item_type', 'finished_dish')
+        .order('item_id');
+      if (error) throw error;
+      return data as PurchasableItem[];
+    },
+  });
+  const m = useRpcMutation('add_supplier_item', `add-supplier-item:${supplier.supplier_id}`, {
+    onSuccess: () => {
+      setItemId('');
+      setPackDesc('');
+      setPackQty('');
+      setPackCost('');
+      setLead('');
+      void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+    },
+  });
+  const already = new Set(supplier.supplier_items.map((si) => si.item_id));
+  const choices = (items.data ?? []).filter((i) => !already.has(i.item_id));
+  const unit = choices.find((i) => i.item_id === itemId)?.base_unit ?? 'base units';
+  const cents = parseDollarsToCents(packCost);
+  const valid = itemId !== '' && Number(packQty) > 0 && cents !== null && /^\d{1,3}$/.test(lead.trim());
+  const id = supplier.supplier_id;
+  return (
+    <details className="mt-2" data-testid={`add-item-${id}`}>
+      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Add an item this supplier sells</summary>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void m.submit({
+            p_supplier_id: id,
+            p_item_id: itemId,
+            p_pack_description: packDesc,
+            p_pack_base_qty: Number(packQty),
+            p_pack_cost_cents: cents ?? 0,
+            p_lead_days: Number(lead),
+          });
+        }}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field label="Item" htmlFor={`add-item-${id}-item`}>
+            <select
+              id={`add-item-${id}-item`}
+              className={inputClass}
+              value={itemId}
+              onChange={(e) => setItemId(e.target.value)}
+            >
+              <option value="">Choose…</option>
+              {choices.map((i) => (
+                <option key={i.item_id} value={i.item_id}>
+                  {i.item_id} {i.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Pack description" htmlFor={`add-item-${id}-desc`}>
+            <input
+              id={`add-item-${id}-desc`}
+              className={inputClass}
+              placeholder="Case of 4 x 2.5 kg"
+              value={packDesc}
+              onChange={(e) => setPackDesc(e.target.value)}
+            />
+          </Field>
+          <Field label={`Pack size (${unit})`} htmlFor={`add-item-${id}-qty`}>
+            <input
+              id={`add-item-${id}-qty`}
+              inputMode="decimal"
+              className={inputClass}
+              value={packQty}
+              onChange={(e) => setPackQty(e.target.value)}
+            />
+          </Field>
+          <Field label="Pack cost ($)" htmlFor={`add-item-${id}-cost`}>
+            <input
+              id={`add-item-${id}-cost`}
+              inputMode="decimal"
+              className={inputClass}
+              value={packCost}
+              onChange={(e) => setPackCost(e.target.value)}
+            />
+          </Field>
+          <Field label="Quoted lead time (days)" htmlFor={`add-item-${id}-lead`}>
+            <input
+              id={`add-item-${id}-lead`}
+              inputMode="numeric"
+              className={inputClass}
+              value={lead}
+              onChange={(e) => setLead(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Button type="submit" variant="secondary" disabled={!m.canPost || !valid}>
+          Add item
+        </Button>
+        <MutationStatus
+          state={m.state}
+          successText="Item added to this supplier."
+          onRetry={() => void m.retry()}
+          onCheckAgain={() => void m.checkAgain()}
+        />
+      </form>
+    </details>
+  );
+}
+
+interface ScorecardRow {
+  supplier_id: string;
+  name: string;
+  payment_terms_days: number | null;
+  orders: number;
+  on_time_pct: string | null;
+  avg_actual_lead_days: string | null;
+  avg_quoted_lead_days: string | null;
+  fill_rate_pct: string | null;
+  lead_accuracy_pct: string | null;
+  last_received: string | null;
+  owed_cents: number;
+  overdue_cents: number;
+  open_invoices: number;
+  next_due_date: string | null;
+  oldest_due_date: string | null;
+  score: string | null;
+  rating: 'keep' | 'watch' | 'replace' | 'not_enough_history';
+}
+
+interface Scorecard {
+  as_of: string;
+  sources: string;
+  suppliers: ScorecardRow[];
+}
+
+const RATING: Record<ScorecardRow['rating'], { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral' }> = {
+  keep: { label: 'Keep', tone: 'good' },
+  watch: { label: 'Watch', tone: 'warn' },
+  replace: { label: 'Replace', tone: 'bad' },
+  not_enough_history: { label: 'Not enough orders yet', tone: 'neutral' },
+};
+
+const pct = (v: string | null) => (v === null ? '—' : `${Number(v).toFixed(1)}%`);
+const days = (v: string | null) => (v === null ? '—' : `${Number(v).toFixed(1)} d`);
+
+/** One screen with every supplier's measures and an overall Keep / Watch / Replace rating. */
+function SupplierScorecard() {
+  const card = useQuery({
+    queryKey: ['supplier-scorecard'],
+    queryFn: () => callRpc<Scorecard>('get_supplier_scorecard', {}),
+  });
+  if (card.isPending) return <Loading label="Scoring suppliers…" />;
+  if (card.error) return <QueryError error={card.error} onRetry={() => void card.refetch()} />;
+  const rows = [...card.data.suppliers].sort(
+    (a, b) => Number(b.score ?? -1) - Number(a.score ?? -1) || a.supplier_id.localeCompare(b.supplier_id),
+  );
+  const count = (r: ScorecardRow['rating']) => rows.filter((x) => x.rating === r).length;
+  return (
+    <div className="flex flex-col gap-3" data-testid="supplier-scorecard">
+      <Notice tone="info" title="How the score works">
+        Score = 40% on-time delivery + 40% fill rate + 20% lead-time accuracy. <strong>Keep</strong> 90 or more,{' '}
+        <strong>Watch</strong> 75–89, <strong>Replace</strong> under 75 (at least 3 finished orders). On time = received
+        on or before the expected date (order date + quoted lead time). Lead-time accuracy = 100 minus 10 points per day
+        late on average. Amounts owed are shown for payment tracking but are not scored: they measure us, not the
+        supplier.
+      </Notice>
+      <p className="text-xs text-slate-700">
+        As of {card.data.as_of} · computed from {card.data.sources} · {count('keep')} keep · {count('watch')} watch ·{' '}
+        {count('replace')} replace
+      </p>
+      <ScrollRegion label="Supplier scorecard">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-slate-400 text-left">
+              <th scope="col" className="p-2">
+                Supplier
+              </th>
+              <th scope="col" className="p-2">
+                Orders
+              </th>
+              <th scope="col" className="p-2">
+                On-time delivery
+              </th>
+              <th scope="col" className="p-2">
+                Lead time: actual vs quoted
+              </th>
+              <th scope="col" className="p-2">
+                Fill rate
+              </th>
+              <th scope="col" className="p-2">
+                Owed · due dates
+              </th>
+              <th scope="col" className="p-2">
+                Score
+              </th>
+              <th scope="col" className="p-2">
+                Rating
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.supplier_id} className="border-b border-slate-200" data-testid={`score-${r.supplier_id}`}>
+                <th scope="row" className="p-2 text-left">
+                  <span className="font-semibold">{r.name}</span>
+                  <span className="block text-xs font-normal text-slate-700">
+                    {r.supplier_id} · {r.payment_terms_days === null ? 'terms not set' : `Net ${r.payment_terms_days}`}
+                  </span>
+                </th>
+                <td className="p-2">{r.orders}</td>
+                <td className="p-2">{pct(r.on_time_pct)}</td>
+                <td className="p-2">
+                  {days(r.avg_actual_lead_days)} vs {days(r.avg_quoted_lead_days)}
+                  {r.lead_accuracy_pct !== null ? (
+                    <span className="block text-xs text-slate-700">accuracy {pct(r.lead_accuracy_pct)}</span>
+                  ) : null}
+                </td>
+                <td className="p-2">{pct(r.fill_rate_pct)}</td>
+                <td className="p-2">
+                  {r.owed_cents > 0 ? (
+                    <>
+                      {formatCents(r.owed_cents)}{' '}
+                      <span className="text-xs text-slate-700">
+                        ({r.open_invoices} open
+                        {r.next_due_date ? ` · next due ${r.next_due_date}` : ''})
+                      </span>
+                      {r.overdue_cents > 0 ? (
+                        <span className="block text-xs font-semibold text-red-800">
+                          {formatCents(r.overdue_cents)} overdue (oldest due {r.oldest_due_date})
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    'Nothing owed'
+                  )}
+                </td>
+                <td className="p-2 font-semibold">{r.score === null ? '—' : Number(r.score).toFixed(1)}</td>
+                <td className="p-2">
+                  <Badge tone={RATING[r.rating].tone}>{RATING[r.rating].label}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
     </div>
   );
 }
@@ -764,16 +1243,18 @@ export function PurchasingPage() {
         Purchasing and supplier costs are available to managers and the owner.
       </Notice>
     );
-  if (tab !== 'orders' && tab !== 'suppliers') return <Navigate to="/purchasing/orders" replace />;
+  if (tab !== 'orders' && tab !== 'suppliers' && tab !== 'scorecard')
+    return <Navigate to="/purchasing/orders" replace />;
   return (
     <section aria-labelledby="purchasing-heading" className="flex flex-col gap-4">
       <h1 id="purchasing-heading" className="text-2xl font-bold">
         Purchasing — {selectedLocation.location_name}
       </h1>
-      <nav aria-label="Purchasing sections" className="flex gap-2">
+      <nav aria-label="Purchasing sections" className="flex flex-wrap gap-2">
         {[
           { id: 'orders', label: 'Purchase orders & receiving' },
           { id: 'suppliers', label: 'Suppliers & packs' },
+          { id: 'scorecard', label: 'Supplier scorecard' },
         ].map((t) => (
           <NavLink
             key={t.id}
@@ -788,6 +1269,8 @@ export function PurchasingPage() {
       </nav>
       {tab === 'orders' ? (
         <PurchaseOrders locationId={selectedLocation.location_id} />
+      ) : tab === 'scorecard' ? (
+        <SupplierScorecard />
       ) : (
         <SuppliersPanel canEdit={Boolean(context?.is_owner)} locationId={selectedLocation.location_id} />
       )}

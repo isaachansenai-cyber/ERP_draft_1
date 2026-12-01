@@ -2365,6 +2365,9 @@ isOneToOne: false
 "accept_order":
 { Args: { "p_approver_employee_id"?: string,"p_customer_id"?: string,"p_discount_percent"?: number,"p_discount_reason"?: string,"p_lines": Json,"p_location_id": string,"p_note"?: string,"p_pickup_name"?: string,"p_pin"?: string,"p_request_key": string }; Returns: Json
                            },
+"add_supplier_item":
+{ Args: { "p_item_id": string,"p_lead_days": number,"p_pack_base_qty": number,"p_pack_cost_cents": number,"p_pack_description": string,"p_request_key": string,"p_supplier_id": string }; Returns: Json
+                           },
 "activate_recipe_version":
 { Args: { "p_change_note"?: string,"p_expected_revision": number,"p_recipe_version_id": string,"p_request_key": string }; Returns: Json
                            },
@@ -2413,6 +2416,9 @@ isOneToOne: false
 "create_employee":
 { Args: { "p_display_name": string,"p_request_key": string }; Returns: Json
                            },
+"create_supplier":
+{ Args: { "p_address"?: string,"p_contact_email"?: string,"p_name": string,"p_payment_terms_days"?: number,"p_phone"?: string,"p_request_key": string,"p_what_we_buy"?: string }; Returns: Json
+                           },
 "create_purchase_order":
 { Args: { "p_expected_date": string,"p_lines": Json,"p_location_id": string,"p_note"?: string,"p_request_key": string,"p_supplier_id": string }; Returns: Json
                            },
@@ -2454,6 +2460,9 @@ isOneToOne: false
                            },
 "get_eoq_inputs":
 { Args: { "p_item_id": string,"p_location_id": string,"p_source"?: string }; Returns: Json
+                           },
+"get_closed_purchase_orders":
+{ Args: { "p_location_id": string }; Returns: Json
                            },
 "get_hours_report":
 { Args: { "p_from": string,"p_location_id": string,"p_to": string }; Returns: Json
@@ -2509,6 +2518,12 @@ isOneToOne: false
 "get_supplier_invoice":
 { Args: { "p_invoice_id": string }; Returns: Json
                            },
+"get_inventory_review_status":
+{ Args: { "p_location_id": string }; Returns: Json
+                           },
+"get_supplier_scorecard":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_supplier_invoices":
 { Args: { "p_location_ids"?: (string)[],"p_status"?: string }; Returns: Json
                            },
@@ -2556,6 +2571,9 @@ isOneToOne: false
                            },
 "publish_shift":
 { Args: { "p_expected_version": number,"p_request_key": string,"p_shift_id": string }; Returns: Json
+                           },
+"record_inventory_review":
+{ Args: { "p_location_id": string,"p_note"?: string,"p_request_key": string }; Returns: Json
                            },
 "receive_purchase_order":
 { Args: { "p_acknowledge_over_receipt"?: boolean,"p_expected_version": number,"p_lines": Json,"p_note"?: string,"p_packing_slip_ref": string,"p_po_id": string,"p_request_key": string }; Returns: Json
