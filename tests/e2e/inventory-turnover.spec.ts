@@ -39,7 +39,7 @@ test('the owner sees average inventory, turnover and days on hand, and why figur
   for (const id of ['LOC-PRO', 'LOC-SFO', 'LOC-SLC']) await expect(page.getByTestId(`turnover-${id}`)).toBeVisible();
 
   // A longer period: the weekly trend appears, and the days before any stock record are explained.
-  await page.getByLabel('From').fill('2026-07-01');
+  await page.getByLabel('From', { exact: true }).fill('2026-07-01');
   await expect(page.getByTestId('turnover-scope')).toContainText('2026-07-01 to');
   await expect(page.getByRole('img', { name: /Average inventory at cost by week/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /Inventory turnover, annualised by week/ })).toBeVisible();
@@ -49,7 +49,7 @@ test('the owner sees average inventory, turnover and days on hand, and why figur
   await expect(tiles).toContainText('—');
 
   // Operational only, one month without stock records: no figures, with the reason.
-  await page.getByLabel('To').fill('2026-07-31');
+  await page.getByLabel('To', { exact: true }).fill('2026-07-31');
   await page.getByLabel('Data source').selectOption('operational');
   await expect(page.getByTestId('inventory-turnover').getByRole('status')).toContainText('no inventory data');
 
