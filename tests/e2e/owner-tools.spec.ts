@@ -154,11 +154,16 @@ test('a manager requests a supplier change; the owner approves it from the Overv
   const lead = edit.locator('input[id^="supplier-SUP-08-lead-"]').first();
   await lead.fill('9');
   await edit.getByRole('button', { name: 'Save supplier details' }).click();
-  await expect(page.getByText(/Owner-entered/).first()).toBeVisible();
-  const [l] = await query<{ n: string }>(
-    `select count(*)::text n from public.supplier_items where supplier_id = 'SUP-08' and procurement_lead_days = 9 and lead_time_basis = 'Owner-entered'`,
-  );
-  expect(l!.n).toBe('1');
+  // Wait for the save to reach the database ("Owner-entered" is already on the page from the
+  // approved contact change, so it cannot show that this save finished).
+  await expect
+    .poll(async () => {
+      const [l] = await query<{ n: string }>(
+        `select count(*)::text n from public.supplier_items where supplier_id = 'SUP-08' and procurement_lead_days = 9 and lead_time_basis = 'Owner-entered'`,
+      );
+      return l!.n;
+    })
+    .toBe('1');
 });
 
 test('Overview shows today’s sales to managers and the owner; the Dashboard splits Sales and Accounting', async ({
