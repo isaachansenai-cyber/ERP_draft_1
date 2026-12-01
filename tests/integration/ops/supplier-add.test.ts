@@ -10,7 +10,7 @@ describe('add a supplier (owner only)', () => {
       p_request_key: key(),
       p_name: 'Ops Test Produce Co',
       p_phone: '801-555-0100',
-      p_contact_email: 'orders@ops-test.example.invalid',
+      p_contact_email: 'orders@ops-test-produce.test',
       p_address: '1 Test St, Provo, UT',
       p_payment_terms_days: 30,
       p_what_we_buy: 'Produce',
@@ -23,7 +23,7 @@ describe('add a supplier (owner only)', () => {
     expect(s).toEqual({
       name: 'Ops Test Produce Co',
       payment_terms_days: 30,
-      contact_email: 'orders@ops-test.example.invalid',
+      contact_email: 'orders@ops-test-produce.test',
       phone: '801-555-0100',
     });
 
