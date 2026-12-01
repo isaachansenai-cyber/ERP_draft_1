@@ -266,6 +266,96 @@ interface PlanItem {
   below_reorder_point_date: string | null;
 }
 
+const PLAN_DAYS = 28; // 4 weeks: the rubric's weekly MRP view
+
+interface PlanWeek {
+  label: string;
+  from: string;
+  to: string;
+  requirement: number;
+  receipts: number;
+  endProjected: number;
+  short: boolean;
+  orderQty: string | null;
+}
+
+/** Roll the daily projection up into weeks (Week 1 = today + 6 days). */
+function planWeeks(item: PlanItem): PlanWeek[] {
+  const weeks: PlanWeek[] = [];
+  for (let w = 0; w * 7 < item.days.length; w += 1) {
+    const days = item.days.slice(w * 7, w * 7 + 7);
+    const first = days[0]!;
+    const last = days[days.length - 1]!;
+    const orderDate = item.proposed_order_date;
+    const orderThisWeek =
+      item.proposed_quantity !== null &&
+      orderDate !== null &&
+      (w === 0 ? orderDate <= last.date : orderDate >= first.date && orderDate <= last.date);
+    weeks.push({
+      label: `Week ${w + 1}`,
+      from: first.date,
+      to: last.date,
+      requirement: days.reduce((a, d) => a + Number(d.requirement), 0),
+      receipts: days.reduce((a, d) => a + Number(d.receipts), 0),
+      endProjected: Number(last.projected),
+      short: days.some((d) => Number(d.projected) < Number(item.safety_stock ?? 0)),
+      orderQty: orderThisWeek ? item.proposed_quantity : null,
+    });
+  }
+  return weeks;
+}
+
+const round3 = (n: number) => String(Math.round(n * 1000) / 1000);
+
+function WeeklyPlanTable({ item }: { item: PlanItem }) {
+  return (
+    <ScrollRegion label={`${item.name}: 4-week plan`}>
+      <table className="w-full border-collapse text-xs" data-testid={`plan-weeks-${item.item_id}`}>
+        <thead>
+          <tr className="border-b border-slate-300 text-left">
+            <th scope="col" className="p-1">
+              Week
+            </th>
+            <th scope="col" className="p-1">
+              Needed ({item.base_unit})
+            </th>
+            <th scope="col" className="p-1">
+              Arriving on open POs
+            </th>
+            <th scope="col" className="p-1">
+              Projected on hand (end of week)
+            </th>
+            <th scope="col" className="p-1">
+              Suggested order
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {planWeeks(item).map((w) => (
+            <tr key={w.from} className={`border-b border-slate-100 ${w.short ? 'bg-red-50' : ''}`}>
+              <th scope="row" className="p-1 text-left font-semibold">
+                {w.label}{' '}
+                <span className="font-normal text-slate-700">
+                  ({w.from} – {w.to})
+                </span>
+              </th>
+              <td className="p-1">{qty(round3(w.requirement))}</td>
+              <td className="p-1">{qty(round3(w.receipts))}</td>
+              <td className={`p-1 ${w.short ? 'font-semibold text-red-800' : ''}`}>
+                {qty(round3(w.endProjected))}
+                {w.short ? ' · short' : ''}
+              </td>
+              <td className="p-1">
+                {w.orderQty !== null ? `${qty(w.orderQty)} ${item.base_unit} by ${item.proposed_order_date}` : '—'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
+  );
+}
+
 function ProposalButton({
   locationId,
   item,
@@ -317,7 +407,7 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
         'get_replenishment_plan',
         {
           p_location_id: locationId,
-          p_days: 14,
+          p_days: PLAN_DAYS,
           p_source: source,
         },
       ),
@@ -347,7 +437,7 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
             {plan.data.data_label} · from {plan.data.as_of} · refreshed {formatDateTime(plan.data.refreshed_at)}
           </p>
           {plan.data.items.filter((i) => !onlyShort || i.shortage_date).length === 0 ? (
-            <Empty>No projected shortages in the next 14 days.</Empty>
+            <Empty>No projected shortages in the next 4 weeks.</Empty>
           ) : (
             <ul className="flex flex-col gap-2">
               {plan.data.items
@@ -383,6 +473,7 @@ function ProjectionPanel({ locationId, demo, today }: { locationId: string; demo
                         {i.late_receipts.map((l) => `${l.po_number} ${l.expected_date ?? 'no date'}`).join(', ')}
                       </p>
                     ) : null}
+                    <WeeklyPlanTable item={i} />
                     <details>
                       <summary className="min-h-11 cursor-pointer py-2 text-xs">Daily projection</summary>
                       <table className="text-xs">
