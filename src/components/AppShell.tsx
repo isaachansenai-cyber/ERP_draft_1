@@ -128,7 +128,8 @@ export function AppShell() {
         </nav>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <ErrorBoundary>
+        {/* A new boundary per screen: a failure on one screen does not follow you to the next. */}
+        <ErrorBoundary key={pathname} pos={pathname.startsWith('/pos')}>
           <Suspense fallback={<Loading label="Loading screen…" />}>
             <Outlet />
           </Suspense>

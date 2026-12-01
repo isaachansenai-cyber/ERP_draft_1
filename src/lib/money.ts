@@ -4,10 +4,26 @@ import Decimal from 'decimal.js';
 // server recomputes everything on acceptance; these numbers are an estimate
 // shown on the unsent draft and must match the server for the same inputs.
 
-/** Order-wide discount in cents, allocated by largest remainder (ties by line order). */
+/**
+ * A discount percentage as typed: digits with up to two decimals, 0 to 100
+ * (e.g. "10" or "12.5", no % sign). Returns the text, or null when invalid.
+ */
+export function parseDiscountPercent(text: string): string | null {
+  const t = text.trim();
+  if (t === '') return '0';
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t) || Number(t) > 100) return null;
+  return t;
+}
+
+/**
+ * Order-wide discount in cents, allocated by largest remainder (ties by line order).
+ * A percentage that is not a valid number counts as no discount here: this is only
+ * the on-screen estimate, the field shows the problem and the server validates again.
+ */
 export function allocateDiscount(lineGross: number[], percent: string | number): number[] {
   const total = lineGross.reduce((a, b) => a + b, 0);
-  const pct = new Decimal(percent || 0);
+  const valid = typeof percent === 'number' ? Number.isFinite(percent) : parseDiscountPercent(percent) !== null;
+  const pct = new Decimal(valid ? percent || 0 : 0);
   if (total === 0 || pct.lte(0)) return lineGross.map(() => 0);
   const discTotal = new Decimal(total).mul(pct).div(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
   const exact = lineGross.map((g) => new Decimal(discTotal).mul(g).div(total));

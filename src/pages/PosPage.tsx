@@ -16,7 +16,7 @@ import {
   type PosDraft,
 } from '../lib/draft';
 import { formatCents } from '../lib/format';
-import { estimateOrder } from '../lib/money';
+import { estimateOrder, parseDiscountPercent } from '../lib/money';
 import { posScanOutcome } from '../lib/posScan';
 import { callRpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
@@ -324,14 +324,16 @@ export function PosPage() {
   const items = menu.data ?? [];
   const byId = new Map(items.map((i) => [i.item_id, i]));
   const lines = draft.lines.map((l) => ({ ...l, item: byId.get(l.item_id) }));
+  // A typed discount that is not a number (e.g. "10%") must never break the screen: the
+  // estimate ignores it and the field explains it (it is also kept in the saved draft).
+  const discountText = parseDiscountPercent(draft.discountPercent);
+  const discountValid = discountText !== null;
+  const discountNum = Number(discountText ?? 0);
   const estimate = estimateOrder(
     lines.map((l) => ({ unitPrice: l.item?.price_cents ?? 0, quantity: l.quantity })),
-    draft.discountPercent || '0',
+    discountText ?? '0',
     taxRate.data ?? null,
   );
-  const discountNum = Number(draft.discountPercent || 0);
-  const discountValid =
-    draft.discountPercent === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(draft.discountPercent) && discountNum <= 100);
   const needsApproval = discountNum > 0 && !isManager;
 
   const add = (itemId: string, quantity = 1) => {
@@ -605,8 +607,15 @@ export function PosPage() {
                 inputMode="decimal"
                 className={inputClass}
                 value={draft.discountPercent}
+                aria-invalid={!discountValid}
+                aria-describedby={discountValid ? undefined : 'discount-pct-error'}
                 onChange={(e) => update({ discountPercent: e.target.value })}
               />
+              {discountValid ? null : (
+                <p id="discount-pct-error" role="alert" className="text-sm text-red-800">
+                  Enter a number from 0 to 100, like 10 or 12.5 (no % sign).
+                </p>
+              )}
             </Field>
             <Field label="Discount reason" htmlFor="discount-reason">
               <input

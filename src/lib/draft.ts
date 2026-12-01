@@ -43,11 +43,53 @@ export function loadDraft(locationId: string): PosDraft {
   }
   if (!raw) return newDraft();
   try {
-    const parsed = JSON.parse(raw) as PosDraft;
-    if (!parsed.draftId || !Array.isArray(parsed.lines)) return newDraft();
-    return { ...newDraft(), ...parsed };
+    return cleanDraft(JSON.parse(raw));
   } catch {
     return newDraft();
+  }
+}
+
+/**
+ * A saved draft is read back field by field: anything of the wrong type is
+ * dropped, so a damaged or outdated draft can never stop the POS from opening.
+ */
+export function cleanDraft(value: unknown): PosDraft {
+  const fresh = newDraft();
+  if (!value || typeof value !== 'object') return fresh;
+  const v = value as Record<string, unknown>;
+  const text = (x: unknown, fallback: string) => (typeof x === 'string' ? x : fallback);
+  const lines = Array.isArray(v.lines)
+    ? v.lines.flatMap((l): DraftLine[] => {
+        const line = l as Partial<DraftLine> | null;
+        if (!line || typeof line.item_id !== 'string' || typeof line.quantity !== 'number') return [];
+        const quantity = Math.trunc(line.quantity);
+        return quantity >= 1 && quantity <= 999 ? [{ item_id: line.item_id, quantity }] : [];
+      })
+    : [];
+  return {
+    draftId: typeof v.draftId === 'string' && v.draftId ? v.draftId : fresh.draftId,
+    lines,
+    customerId: typeof v.customerId === 'string' ? v.customerId : null,
+    customerName: typeof v.customerName === 'string' ? v.customerName : null,
+    pickupName: text(v.pickupName, ''),
+    note: text(v.note, ''),
+    discountPercent: text(v.discountPercent, ''),
+    discountReason: text(v.discountReason, ''),
+  };
+}
+
+/** Removes every unsent POS draft in this browser (recovery after a screen failure). */
+export function clearAllDrafts(): void {
+  for (const k of [...memory.keys()]) if (k.startsWith('pos-draft:')) memory.delete(k);
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith('pos-draft:')) keys.push(k);
+    }
+    keys.forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    /* ignore */
   }
 }
 
