@@ -8,7 +8,7 @@ set search_path = public, extensions;
 
 select plan(10);
 
-select is(public.get_schema_version(), 32, 'schema version is the latest migration');
+select ok(public.get_schema_version() >= 32, 'schema version includes 0032 (015 checks the latest)');
 select ok((select relrowsecurity from pg_class where oid = 'public.historical_purchase_orders'::regclass)
   and (select relrowsecurity from pg_class where oid = 'public.historical_purchase_order_lines'::regclass)
   and (select relrowsecurity from pg_class where oid = 'public.inventory_reviews'::regclass),

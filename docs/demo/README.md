@@ -31,7 +31,7 @@ Then run, in order:
 
 1. Apply the migrations to the new, empty demo project (`supabase db push` against the demo project).
 2. `npx tsx scripts/demo/init-demo-database.ts`: switches the pristine database to demo mode (dataset `demo-2026-v1`).
-3. `npm run import:demo`: imports the source master (idempotent), the demo seed, then the history. Each step verifies its counts and totals: 12,775 orders, 16,501 lines, 184 days, 552 location-days, net sales 30,682,004 cents.
+3. `npm run import:demo`: imports the source master (idempotent), the demo seed, then the history. Each step verifies its counts and totals: 12,775 orders, 16,501 lines, 184 days, 552 location-days, net sales 30,682,004 cents. The history step also loads the synthetic daily stock history (23,184 rows, ADR 0054) and checks that it closes at the opening stock and that its usage matches the history's COGS.
 4. `npm run demo:users`: creates or updates Auth users `demo-…@example.invalid` for the 10 role fixtures and links them to their staff records. Each run generates **new random passwords** and writes them **only** to the gitignored `DEMO_CREDENTIALS.local.md`, with mode 0600. Share that file privately. Never commit it.
 
 To reset the demo to a reproducible state later, run `npm run demo:reset`. It wipes the demo data, re-imports everything and re-keys the demo users. The integration suite verifies that a reset rebuilds identical content.

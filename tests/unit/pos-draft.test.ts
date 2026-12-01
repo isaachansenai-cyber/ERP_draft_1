@@ -46,3 +46,45 @@ describe('insufficient stock message names the bottleneck', () => {
     expect(msg).toBe('Not enough stock: Boneless chicken thighs short by 740 g. Nothing was reserved.');
   });
 });
+
+describe('a damaged saved draft never stops the POS from opening', () => {
+  it('drops fields and lines of the wrong type, keeps the rest', async () => {
+    const { cleanDraft } = await import('../../src/lib/draft');
+    const cleaned = cleanDraft({
+      draftId: 'd-1',
+      lines: [
+        { item_id: 'FG-001', quantity: 2 },
+        { item_id: 7, quantity: 1 },
+        null,
+        { item_id: 'FG-002', quantity: 0 },
+      ],
+      customerId: 42,
+      pickupName: 'Sam',
+      discountPercent: 10,
+      discountReason: null,
+    });
+    expect(cleaned.draftId).toBe('d-1');
+    expect(cleaned.lines).toEqual([{ item_id: 'FG-001', quantity: 2 }]);
+    expect(cleaned.customerId).toBeNull();
+    expect(cleaned.pickupName).toBe('Sam');
+    expect(cleaned.discountPercent).toBe('');
+    expect(cleaned.discountReason).toBe('');
+    expect(cleanDraft('nonsense').lines).toEqual([]);
+  });
+
+  it('a draft saved with a bad discount loads as typed (the screen explains it)', () => {
+    window.localStorage.setItem('pos-draft:LOC-PRO', JSON.stringify({ ...newDraft(), discountPercent: '10%' }));
+    expect(loadDraft('LOC-PRO').discountPercent).toBe('10%');
+  });
+
+  it('can discard every unsent draft in this browser', async () => {
+    const { clearAllDrafts } = await import('../../src/lib/draft');
+    saveDraft('LOC-PRO', newDraft());
+    saveDraft('LOC-SLC', newDraft());
+    window.localStorage.setItem('other-key', 'kept');
+    clearAllDrafts();
+    expect(window.localStorage.getItem('pos-draft:LOC-PRO')).toBeNull();
+    expect(window.localStorage.getItem('pos-draft:LOC-SLC')).toBeNull();
+    expect(window.localStorage.getItem('other-key')).toBe('kept');
+  });
+});

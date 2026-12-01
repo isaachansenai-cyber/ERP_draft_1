@@ -40,3 +40,21 @@ describe('per-line tax rounds half up', () => {
     expect(e).toEqual({ gross: 7895, discount: 0, net: 7895, tax: 348 + 225, total: 7895 + 573 });
   });
 });
+
+describe('typed discount percentages (POS draft)', () => {
+  it('accepts 0-100 with up to two decimals, and nothing else', async () => {
+    const { parseDiscountPercent } = await import('../../src/lib/money');
+    expect(parseDiscountPercent('')).toBe('0');
+    expect(parseDiscountPercent('10')).toBe('10');
+    expect(parseDiscountPercent(' 12.5 ')).toBe('12.5');
+    expect(parseDiscountPercent('100')).toBe('100');
+    for (const bad of ['10%', '1,5', '$5', 'abc', '-', '1e', '101', '10.555', '-5'])
+      expect(parseDiscountPercent(bad), bad).toBeNull();
+  });
+
+  it('a percentage that is not a number never throws: the estimate shows no discount', () => {
+    for (const bad of ['10%', '1,5', 'abc', '-', '5 x'])
+      expect(estimateOrder([{ unitPrice: 1599, quantity: 2 }], bad, '0.0725').discount, bad).toBe(0);
+    expect(allocateDiscount([1000], '10%')).toEqual([0]);
+  });
+});

@@ -47,6 +47,7 @@ Cite PRD sections as `PRD §N`. If this file and the PRD disagree, this file win
 | D13 | **Demo only** (scope change, 2026-11-30) | The app runs only on the demo database (ADR 0049). There is no separate pilot version: the Pilot setup screen is removed, the pilot runbook is retired, and the GitHub Pages workflow targets demo only. A freshly migrated database still starts in the internal `pilot` state until `init-demo-database.ts` switches it, and the test suites rely on that state, so the server-side pilot rules (gates, `MANUAL_EXTERNAL`, synthetic-data guards) stay in place as test infrastructure; do not build new pilot features. Reports and planning default to **combined** data in the demo: operational records plus the synthetic `historical_sales_*` history, read side only (the history is never copied into operational tables). Each screen keeps a selector for operational-only or history-only. |
 | D14 | **Header** (2026-11-30) | No data-mode banner. The title row (company name, location, user and role, sign out) sits on a neutral slate band. The Dashboard tab is called **Financial Dashboard** (ADR 0048). |
 | D15 | **Phone camera scanning** (scope change, 2026-11-30) | Camera scanning of the Code 128 item labels is in scope (ADR 0052), replacing the PRD's deferral. Scope: the **POS** for everyone with POS access, and **receiving and stock counts** for managers (unchanged roles). Each scan opens a **confirm step** (item + quantity) before anything is added; the scan only fills the screen, and every posting RPC validates as before. Decoding runs on the device (the browser's built-in barcode detector where it reads Code 128, otherwise `@zxing/library`, loaded only when the camera opens); no image is stored or sent. The camera stops when the scanner closes, the screen changes or the page is hidden. Typing a code and keyboard-wedge scanners keep working. The POS order flow must also work on a phone (360-430 px). Built in five sessions; see ADR 0052. |
+| D16 | **Inventory turnover** (scope change, 2026-12-01) | The Financial Dashboard has an **Inventory turnover** tab (ADR 0054): COGS ÷ average inventory value at cost (mean of end-of-day sellable stock value), per period and annualised, plus days on hand, per location and per week. For the history months the demo has a **synthetic daily stock history** (`historical_inventory_daily`, May–Oct 2026), generated to reconcile with the sales history (usage = recipe × quantity sold) and to close at the demo opening stock. It is read-only, demo-only and never posted to the stock ledger, like the sales history. Owner: all locations; managers: own locations; employees: none. |
 
 ---
 
@@ -85,8 +86,10 @@ Cite PRD sections as `PRD §N`. If this file and the PRD disagree, this file win
 /docs/website/                     public-site build plan, copy and allergen drafts (D12); the logo lives in site/public/brand/
 /data/source/source_master_data.json        source-only normalization (45 items, 66 BOM, 15 suppliers)
 /data/demo/demo_seed.json, historical_orders_demo.csv, historical_order_lines_demo.csv,
-           history_method.json, seed_summary.json, ERP_Seed_and_Setup.xlsx      (DEMO ONLY)
+           history_method.json, seed_summary.json, ERP_Seed_and_Setup.xlsx,
+           historical_inventory_daily_demo.csv, inventory_history_method.json      (DEMO ONLY)
 /tools/demo-data/generate_demo_data.py      reference generator (seed 401); do not need to run
+/tools/demo-data/generate_inventory_history.py   synthetic daily stock history (seed 402, D16)
 /supabase/config.toml
 /supabase/migrations/              NNNN_<name>.sql
 /supabase/tests/                   pgTAP *.test.sql

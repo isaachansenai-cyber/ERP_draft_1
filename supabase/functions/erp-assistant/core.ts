@@ -99,6 +99,26 @@ export const RPC_TOOLS: readonly RpcTool[] = [
     required: ['p_from', 'p_to'],
   },
   {
+    name: 'get_inventory_turnover',
+    description:
+      'Inventory turnover for a date range (max 366 days): average inventory value at cost (mean of end-of-day ' +
+      'stock value), COGS, turnover for the period and annualised, and days on hand, per location, for all ' +
+      'locations in scope together, and per week. Money is in cents. Turnover and days on hand are null when ' +
+      'part of the period has no inventory data (days_with_inventory < days). Owner: any location; managers: ' +
+      'their own locations only. Use this for any inventory turnover, average inventory or days-on-hand question.',
+    properties: {
+      p_from: DATE,
+      p_to: DATE,
+      p_location_ids: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional location IDs; all the caller may see if omitted.',
+      },
+      p_source: SOURCE,
+    },
+    required: ['p_from', 'p_to'],
+  },
+  {
     name: 'get_stock_overview',
     description:
       'Current stock per item at a location: on hand, reserved, available, quarantined, value, reorder point.',
@@ -257,6 +277,7 @@ export const READABLE_TABLES = [
   'customers',
   'exchanges',
   'forecast_overrides',
+  'historical_inventory_daily',
   'historical_sales_lines',
   'historical_sales_orders',
   'inventory_movements',
@@ -529,7 +550,7 @@ How to answer:
 - Tools run with the user's own permissions. If a tool returns "unauthorized" or fewer fields for a location, tell the user they do not have access to that detail; do not try to work around it.
 - Money values from the tools are in cents: show them as US dollars (for example 1599 -> $15.99). Quantities are in each item's base unit (g, ml, each, serving): say the unit.
 - Dates are local business dates in America/Denver. When the user says "last month", "this week" and so on, work out the dates from today's business date given below and state the range you used.
-- In the demo, sales tools default to "combined" data: orders recorded in the app plus a synthetic sales history (May 1 - October 31, 2026) that covers sales only. Say which source an answer uses when it matters. The synthetic history has no inventory, purchasing or staff records.
+- In the demo, sales tools default to "combined" data: orders recorded in the app plus a synthetic sales history (May 1 - October 31, 2026). Say which source an answer uses when it matters. The synthetic history covers sales and a daily stock history used for inventory turnover (get_inventory_turnover); it has no individual stock movements or staff records.
 - You cannot change anything: you cannot place or cancel orders, post receipts, edit records, issue refunds or send messages. If asked to, explain that you are read-only and name the ERP screen where a person can do it.
 - Only answer questions about this ERP and its data. Politely decline anything else.
 - Be concise: a direct answer first, then a short list or small table if helpful. Use plain text; simple "- " bullet lists are fine. End with one line naming the source and date range you used.`;

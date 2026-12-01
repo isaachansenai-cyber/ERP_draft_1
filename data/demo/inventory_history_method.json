@@ -1,0 +1,243 @@
+{
+  "dataset_id": "demo-2026-v1",
+  "seed": 402,
+  "date_range": [
+    "2026-05-01",
+    "2026-10-31"
+  ],
+  "rows": 23184,
+  "locations": 3,
+  "items_per_location": 42,
+  "grain": "one end-of-day row per location, stocked item and day",
+  "provenance": "synthetic_inventory_history; read-only; no inventory posting",
+  "method": [
+    "usage = ingredients consumed by the historical orders (quantity sold x recipe version 1); retail items 1:1",
+    "waste = usage x a daily random share (perishable mean 1.5%, dry 0.3%, retail 0)",
+    "built backwards from the 2026-11-01 demo opening stock, which the 2026-10-31 closing equals exactly",
+    "deliveries: whole primary-supplier packs, none on Sundays, arriving when the stock has fallen to between safety stock and the reorder point (rounded down to whole packs, so never below safety stock); one order covers about 4 days (perishable), 14 days (dry), 21 days (retail) of average usage, at least one pack",
+    "value = closing quantity x the demo unit cost used for the history COGS and the opening stock"
+  ],
+  "checks": [
+    "closing = opening + receipts - usage - waste on every row",
+    "no negative stock",
+    "2026-10-31 closing = 2026-11-01 demo opening stock for every location and item"
+  ],
+  "summary_by_location_month": [
+    {
+      "location_id": "LOC-PRO",
+      "month": "2026-05",
+      "days": 31,
+      "avg_inventory_cents": 81312,
+      "history_cogs_cents": 225134,
+      "usage_at_cost_cents": 225141,
+      "waste_at_cost_cents": 2827,
+      "turnover_in_period": 2.77,
+      "turnover_annualised": 32.6,
+      "days_on_hand": 11.2
+    },
+    {
+      "location_id": "LOC-PRO",
+      "month": "2026-06",
+      "days": 30,
+      "avg_inventory_cents": 85888,
+      "history_cogs_cents": 237344,
+      "usage_at_cost_cents": 237341,
+      "waste_at_cost_cents": 2785,
+      "turnover_in_period": 2.76,
+      "turnover_annualised": 33.6,
+      "days_on_hand": 10.9
+    },
+    {
+      "location_id": "LOC-PRO",
+      "month": "2026-07",
+      "days": 31,
+      "avg_inventory_cents": 85566,
+      "history_cogs_cents": 256175,
+      "usage_at_cost_cents": 256178,
+      "waste_at_cost_cents": 3153,
+      "turnover_in_period": 2.99,
+      "turnover_annualised": 35.3,
+      "days_on_hand": 10.4
+    },
+    {
+      "location_id": "LOC-PRO",
+      "month": "2026-08",
+      "days": 31,
+      "avg_inventory_cents": 83176,
+      "history_cogs_cents": 258362,
+      "usage_at_cost_cents": 258375,
+      "waste_at_cost_cents": 3008,
+      "turnover_in_period": 3.11,
+      "turnover_annualised": 36.6,
+      "days_on_hand": 10.0
+    },
+    {
+      "location_id": "LOC-PRO",
+      "month": "2026-09",
+      "days": 30,
+      "avg_inventory_cents": 85071,
+      "history_cogs_cents": 247100,
+      "usage_at_cost_cents": 247113,
+      "waste_at_cost_cents": 2904,
+      "turnover_in_period": 2.9,
+      "turnover_annualised": 35.3,
+      "days_on_hand": 10.3
+    },
+    {
+      "location_id": "LOC-PRO",
+      "month": "2026-10",
+      "days": 31,
+      "avg_inventory_cents": 81843,
+      "history_cogs_cents": 275462,
+      "usage_at_cost_cents": 275492,
+      "waste_at_cost_cents": 3448,
+      "turnover_in_period": 3.37,
+      "turnover_annualised": 39.6,
+      "days_on_hand": 9.2
+    },
+    {
+      "location_id": "LOC-SFO",
+      "month": "2026-05",
+      "days": 31,
+      "avg_inventory_cents": 71214,
+      "history_cogs_cents": 176077,
+      "usage_at_cost_cents": 176084,
+      "waste_at_cost_cents": 2164,
+      "turnover_in_period": 2.47,
+      "turnover_annualised": 29.1,
+      "days_on_hand": 12.5
+    },
+    {
+      "location_id": "LOC-SFO",
+      "month": "2026-06",
+      "days": 30,
+      "avg_inventory_cents": 73813,
+      "history_cogs_cents": 183106,
+      "usage_at_cost_cents": 183110,
+      "waste_at_cost_cents": 2044,
+      "turnover_in_period": 2.48,
+      "turnover_annualised": 30.2,
+      "days_on_hand": 12.1
+    },
+    {
+      "location_id": "LOC-SFO",
+      "month": "2026-07",
+      "days": 31,
+      "avg_inventory_cents": 73326,
+      "history_cogs_cents": 211013,
+      "usage_at_cost_cents": 211023,
+      "waste_at_cost_cents": 2674,
+      "turnover_in_period": 2.88,
+      "turnover_annualised": 33.9,
+      "days_on_hand": 10.8
+    },
+    {
+      "location_id": "LOC-SFO",
+      "month": "2026-08",
+      "days": 31,
+      "avg_inventory_cents": 74061,
+      "history_cogs_cents": 205546,
+      "usage_at_cost_cents": 205544,
+      "waste_at_cost_cents": 2407,
+      "turnover_in_period": 2.78,
+      "turnover_annualised": 32.7,
+      "days_on_hand": 11.2
+    },
+    {
+      "location_id": "LOC-SFO",
+      "month": "2026-09",
+      "days": 30,
+      "avg_inventory_cents": 71170,
+      "history_cogs_cents": 192977,
+      "usage_at_cost_cents": 192984,
+      "waste_at_cost_cents": 2447,
+      "turnover_in_period": 2.71,
+      "turnover_annualised": 33.0,
+      "days_on_hand": 11.1
+    },
+    {
+      "location_id": "LOC-SFO",
+      "month": "2026-10",
+      "days": 31,
+      "avg_inventory_cents": 68137,
+      "history_cogs_cents": 214884,
+      "usage_at_cost_cents": 214899,
+      "waste_at_cost_cents": 2546,
+      "turnover_in_period": 3.15,
+      "turnover_annualised": 37.1,
+      "days_on_hand": 9.8
+    },
+    {
+      "location_id": "LOC-SLC",
+      "month": "2026-05",
+      "days": 31,
+      "avg_inventory_cents": 101337,
+      "history_cogs_cents": 278376,
+      "usage_at_cost_cents": 278399,
+      "waste_at_cost_cents": 3499,
+      "turnover_in_period": 2.75,
+      "turnover_annualised": 32.3,
+      "days_on_hand": 11.3
+    },
+    {
+      "location_id": "LOC-SLC",
+      "month": "2026-06",
+      "days": 30,
+      "avg_inventory_cents": 99735,
+      "history_cogs_cents": 307342,
+      "usage_at_cost_cents": 307363,
+      "waste_at_cost_cents": 3404,
+      "turnover_in_period": 3.08,
+      "turnover_annualised": 37.5,
+      "days_on_hand": 9.7
+    },
+    {
+      "location_id": "LOC-SLC",
+      "month": "2026-07",
+      "days": 31,
+      "avg_inventory_cents": 102996,
+      "history_cogs_cents": 356517,
+      "usage_at_cost_cents": 356527,
+      "waste_at_cost_cents": 4380,
+      "turnover_in_period": 3.46,
+      "turnover_annualised": 40.8,
+      "days_on_hand": 9.0
+    },
+    {
+      "location_id": "LOC-SLC",
+      "month": "2026-08",
+      "days": 31,
+      "avg_inventory_cents": 100229,
+      "history_cogs_cents": 350509,
+      "usage_at_cost_cents": 350509,
+      "waste_at_cost_cents": 4128,
+      "turnover_in_period": 3.5,
+      "turnover_annualised": 41.2,
+      "days_on_hand": 8.9
+    },
+    {
+      "location_id": "LOC-SLC",
+      "month": "2026-09",
+      "days": 30,
+      "avg_inventory_cents": 100169,
+      "history_cogs_cents": 329579,
+      "usage_at_cost_cents": 329609,
+      "waste_at_cost_cents": 3898,
+      "turnover_in_period": 3.29,
+      "turnover_annualised": 40.0,
+      "days_on_hand": 9.1
+    },
+    {
+      "location_id": "LOC-SLC",
+      "month": "2026-10",
+      "days": 31,
+      "avg_inventory_cents": 99218,
+      "history_cogs_cents": 383543,
+      "usage_at_cost_cents": 383553,
+      "waste_at_cost_cents": 4690,
+      "turnover_in_period": 3.87,
+      "turnover_annualised": 45.5,
+      "days_on_hand": 8.0
+    }
+  ]
+}
