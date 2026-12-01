@@ -241,7 +241,7 @@ For day-to-day use, set up the local demo below instead. The pilot runbook ([`do
 ```bash
 export DATABASE_URL=... SUPABASE_URL=http://127.0.0.1:54321 DEMO_PROJECT_REF_ALLOWLIST=local
 npx tsx scripts/demo/init-demo-database.ts    # pristine database → demo mode
-npm run import:demo                           # source + demo seed (incl. opening stock) + history
+npm run import:demo                           # source + demo seed (incl. opening stock) + sales and stock history
 SUPABASE_SERVICE_ROLE_KEY=... npm run demo:users   # writes DEMO_CREDENTIALS.local.md (gitignored)
 ```
 

@@ -586,3 +586,15 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - the real scanner in Chromium with a portrait fake camera at 390 × 844, old-style label between two others: read in about 0.9 s; with the guide box deliberately mapped to the wrong area, the backup read it in about 1.4 s; never a neighbour;
   - new e2e: `tests/e2e/pos-camera-phone.spec.ts`, plus label margin and fit checks in `tests/e2e/staff-planning.spec.ts` (these run in CI's database job on a pull request);
   - still to do: recheck on the iPhone with `docs/ops/phone-scanning-checklist.md` step 2 (with `#/pos?scandebug=1` if it still fails).
+
+## Inventory turnover (2026-12-01)
+
+- New Financial Dashboard tab **Inventory turnover** (ADR 0054, CLAUDE.md D16): average inventory at cost, COGS, turnover (period and annualised) and days on hand, per location and per week, for the combined, operational or historical source. CSV export; also available to the Ask the ERP assistant.
+- Synthetic daily stock history for the demo, May–Oct 2026 (23,184 rows), approved by the operator from its summary before it was wired in. It reconciles with the sales history (usage at cost = COGS) and closes at the demo opening stock. Read-only, demo-only, never posted to the stock ledger.
+- Migration `0033_inventory_turnover.sql` (schema version 33); `import-demo-history.ts` loads and verifies the stock history.
+- Evidence:
+  - `supabase/tests/015_inventory_turnover.test.sql`: guards, grants, turnover arithmetic (3.00×, 36.5× a year, 10.0 days on hand for $1,000 average inventory and $3,000 COGS over 30 days; "—" rules);
+  - `tests/integration/demo/inventory-turnover.test.ts`: import tie-outs, July and October figures equal the published summary, COGS equals the dashboard's for every source and location, weeks add up, manager and employee scope;
+  - `tests/unit/inventory-turnover.test.tsx` and `tests/e2e/inventory-turnover.spec.ts`.
+- Also in this change: the POS no longer fails when a discount is typed with a % sign (it was kept in the browser's unsent draft, so the POS failed on every visit); saved drafts are read back field by field; the screen error guard resets per screen.
+- To apply on the hosted demo after merging: run **Demo project setup** (applies 0033 and imports the stock history).
