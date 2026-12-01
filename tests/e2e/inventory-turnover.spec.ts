@@ -1,6 +1,9 @@
 // Financial Dashboard → Inventory turnover (ADR 0054) on the demo: tiles, the
 // per-location table and the weekly trend for the owner; own location only for a
-// manager; the coverage explanation for operational-only data.
+// manager; the coverage explanation where there is no inventory data. The browser
+// suite's database has the demo seed and its live stock but not the synthetic
+// history (the history figures are tested through the API in
+// tests/integration/demo/inventory-turnover.test.ts).
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -21,32 +24,32 @@ async function signIn(page: Page, employeeId: string) {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 }
 
-test('the owner sees average inventory, turnover and days on hand for all data', async ({ page }) => {
+test('the owner sees average inventory, turnover and days on hand, and why figures are missing', async ({ page }) => {
   await signIn(page, 'DEMO-OWNER');
   await page.goto('./#/dashboard/sales');
   await page.getByRole('link', { name: 'Inventory turnover' }).click();
   await expect(page).toHaveURL(/#\/dashboard\/inventory$/);
 
+  // Default period: live stock from the demo opening stock onwards, every location covered.
   const tiles = page.getByTestId('turnover-tiles');
   await expect(tiles).toContainText('Average inventory (at cost)');
+  await expect(tiles).toContainText(/\$[\d,]+\.\d\d/);
   await expect(tiles).toContainText(/\d+\.\d\d×/); // turnover for the period
-  await expect(tiles).toContainText(/a year/);
-  await expect(tiles).toContainText(/\d+\.\d days/);
   await expect(page.getByTestId('turnover-scope')).toContainText('operational + historical');
   for (const id of ['LOC-PRO', 'LOC-SFO', 'LOC-SLC']) await expect(page.getByTestId(`turnover-${id}`)).toBeVisible();
+
+  // A longer period: the weekly trend appears, and the days before any stock record are explained.
+  await page.getByLabel('From').fill('2026-07-01');
+  await expect(page.getByTestId('turnover-scope')).toContainText('2026-07-01 to');
   await expect(page.getByRole('img', { name: /Average inventory at cost by week/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /Inventory turnover, annualised by week/ })).toBeVisible();
+  await expect(page.getByTestId('inventory-turnover').getByRole('status')).toContainText(/Inventory data covers \d+ of the \d+ days/);
+  await expect(tiles).toContainText('—');
 
-  // History only, one month: the July figures.
-  await page.getByLabel('From').fill('2026-07-01');
+  // Operational only, one month without stock records: no figures, with the reason.
   await page.getByLabel('To').fill('2026-07-31');
-  await page.getByLabel('Data source').selectOption('historical');
-  await expect(page.getByTestId('turnover-scope')).toContainText('2026-07-01 to 2026-07-31');
-  await expect(page.getByTestId('turnover-LOC-PRO')).toContainText('31 of 31');
-
-  // Operational only, over the history months: no stock records then, so turnover shows "—" with the reason.
   await page.getByLabel('Data source').selectOption('operational');
-  await expect(page.getByRole('status')).toContainText('no inventory data');
+  await expect(page.getByTestId('inventory-turnover').getByRole('status')).toContainText('no inventory data');
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CSV' }).click();
