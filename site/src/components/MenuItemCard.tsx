@@ -9,11 +9,22 @@ import { Photo } from './Photo';
 import { PlaceholderArt } from './PlaceholderArt';
 import { QuantityStepper } from './QuantityStepper';
 
+/** Show "Only N left" when stock (not the per-order limit) caps the quantity at this many or fewer. */
+const LOW_STOCK_AT = 5;
+
 /**
  * One menu item with the ERP's live price and availability. `orderingOpen` is
  * the location's state: when it is closed the card shows the price only.
  */
-export function MenuItemCard({ item, orderingOpen }: { item: MenuItem; orderingOpen: boolean }) {
+export function MenuItemCard({
+  item,
+  orderingOpen,
+  maxPerLine,
+}: {
+  item: MenuItem;
+  orderingOpen: boolean;
+  maxPerLine?: number;
+}) {
   const { lines, add } = useShop();
   const inCart = lines.find((l) => l.item_id === item.item_id)?.quantity ?? 0;
   const room = Math.max(0, item.max_orderable - inCart);
@@ -21,6 +32,11 @@ export function MenuItemCard({ item, orderingOpen }: { item: MenuItem; orderingO
   const [added, setAdded] = useState<number | null>(null);
   const note = prepNote(item);
   const canAdd = orderingOpen && item.available && room > 0;
+  const lowStock =
+    item.available &&
+    item.max_orderable > 0 &&
+    item.max_orderable <= LOW_STOCK_AT &&
+    (maxPerLine === undefined || item.max_orderable < maxPerLine);
   const photo = photoFor(item.item_id);
 
   return (
@@ -52,10 +68,10 @@ export function MenuItemCard({ item, orderingOpen }: { item: MenuItem; orderingO
           {orderingOpen ? (
             <p
               className={`rounded-full px-3 py-1 text-sm font-semibold ${
-                item.available ? 'bg-jade text-paper' : 'bg-cream text-charcoal'
+                lowStock ? 'bg-saffron text-charcoal' : item.available ? 'bg-jade text-paper' : 'bg-cream text-charcoal'
               }`}
             >
-              {item.available ? 'Available' : 'Sold out — back soon'}
+              {lowStock ? `Only ${item.max_orderable} left` : item.available ? 'Available' : 'Sold out — back soon'}
             </p>
           ) : null}
         </div>
