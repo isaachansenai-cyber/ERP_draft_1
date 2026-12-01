@@ -237,6 +237,32 @@ isOneToOne: false
       referencedColumns: ["employee_id"]
     }
                   ]
+                },"historical_inventory_daily": {
+                  Row: {
+                    "business_date": string,"closing_qty": number,"closing_value_cents": number,"dataset_id": string,"imported_at": string,"item_id": string,"location_id": string,"opening_qty": number,"provenance": string,"receipts_qty": number,"unit_cost": number,"usage_qty": number,"waste_qty": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "business_date": string,"closing_qty": number,"closing_value_cents": number,"dataset_id": string,"imported_at"?: string,"item_id": string,"location_id": string,"opening_qty": number,"provenance": string,"receipts_qty": number,"unit_cost": number,"usage_qty": number,"waste_qty": number
+                  }
+                  Update: {
+                    "business_date"?: string,"closing_qty"?: number,"closing_value_cents"?: number,"dataset_id"?: string,"imported_at"?: string,"item_id"?: string,"location_id"?: string,"opening_qty"?: number,"provenance"?: string,"receipts_qty"?: number,"unit_cost"?: number,"usage_qty"?: number,"waste_qty"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "historical_inventory_daily_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["item_id"]
+    },{
+      foreignKeyName: "historical_inventory_daily_location_id_fkey"
+      columns: ["location_id"]
+isOneToOne: false
+      referencedRelation: "locations"
+      referencedColumns: ["location_id"]
+    }
+                  ]
                 },"historical_sales_lines": {
                   Row: {
                     "business_date": string,"customer_id": string | null,"dataset_id": string,"discount_cents": number,"historical_cogs_cents": number,"historical_order_id": string,"imported_at": string,"is_sellable": boolean,"item_id": string,"line_no": number,"location_id": string,"net_before_refund_cents": number,"payment_mode": string,"provenance": string,"quantity_fulfilled": number,"refund_net_cents": number,"refund_tax_cents": number,"tax_before_refund_cents": number,"unit_price_cents": number
@@ -2496,6 +2522,9 @@ isOneToOne: false
                            },
 "get_report_date_range":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_inventory_turnover":
+{ Args: { "p_from": string,"p_location_ids"?: (string)[],"p_source"?: string,"p_to": string }; Returns: Json
                            },
 "get_replenishment_plan":
 { Args: { "p_days"?: number,"p_location_id": string,"p_source"?: string }; Returns: Json

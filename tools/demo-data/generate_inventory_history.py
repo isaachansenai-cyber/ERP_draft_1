@@ -41,7 +41,7 @@ OUT_CSV = ROOT / 'data/demo/historical_inventory_daily_demo.csv'
 OUT_METHOD = ROOT / 'data/demo/inventory_history_method.json'
 
 SEED = 402
-DATASET_ID = 'demo-2026-inv-v1'
+DATASET_ID = 'demo-2026-v1'  # the demo dataset (app_settings.dataset_id); the history insert guard requires it
 FIRST = date(2026, 5, 1)
 LAST = date(2026, 10, 31)
 PROVENANCE = 'synthetic_inventory_history; read-only; no inventory posting'
