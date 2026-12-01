@@ -88,11 +88,17 @@ test('a manager receives a delivery by scanning the ingredient label', async ({ 
   await expect(packs).toHaveValue('2');
   await expect(packs).toBeFocused();
   await page.getByRole('button', { name: 'Post receipt' }).click();
-  await expect(page.getByText('partially received').first()).toBeVisible();
-  const [after] = await query<{ q: string }>(
-    `select sum(on_hand)::text q from public.stock_balances where location_id = 'LOC-PRO' and item_id = 'ING-007'`,
-  );
-  expect(Number(after!.q) - Number(before!.q)).toBeCloseTo(2 * Number(si!.pack), 6);
+  // The receive form closes only after the receipt is posted. ("partially received" is
+  // not enough: an earlier test can leave another ING-007 PO in that state.)
+  await expect(packs).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const [after] = await query<{ q: string }>(
+        `select coalesce(sum(on_hand), 0)::text q from public.stock_balances where location_id = 'LOC-PRO' and item_id = 'ING-007'`,
+      );
+      return Number(after!.q) - Number(before!.q);
+    })
+    .toBeCloseTo(2 * Number(si!.pack), 6);
 });
 
 test('a manager counts stock by scanning; repeat scans add up on the chosen line', async ({ page }) => {

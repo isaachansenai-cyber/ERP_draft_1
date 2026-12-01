@@ -137,7 +137,7 @@ export const faqs: Faq[] = [
   {
     question: 'Can I return or exchange a meal?',
     answer:
-      "Yes, within 30 days. If something's wrong with your meal, bring your receipt or pickup code to the location you ordered from. A manager can refund it, exchange it, or have the kitchen remake it for you.",
+      "Yes. If something's wrong with your meal, let us know the same day. Bring your receipt or pickup code to the location you ordered from, and a manager can refund it, exchange it, or have the kitchen remake it for you. Unopened bottled sauces can be returned within 30 days.",
   },
   {
     question: 'Can I start a return online?',
