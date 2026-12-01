@@ -570,3 +570,19 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - real Chromium with a fake camera showing FG-003 between ING-001 and ING-006: 10 of 10 reads were FG-003, at 1180 px and 390 px, about 0.3 s each;
   - the fake-camera browser tests now include neighbouring labels and run in CI;
   - to recheck on the phone: `docs/ops/phone-scanning-checklist.md` step 2.2.
+
+## Camera scanning: phones read nothing from the printed labels (2026-12-01)
+
+- Operator's iPhone (Chrome) opened the scanner and showed the box but read no label.
+- Cause found (ADR 0053): the printed labels had only about 4 bar widths of white margin, then the card border. Code 128 needs about 10, and zxing rejects a dark mark within 5.5. On simulated portrait phone frames: 0 of 12 frames read as printed, against 12 of 12 with a proper margin.
+- Fixed:
+  1. Labels carry their own 10-bar-width margin, scale to fit their card, and print 3 across. **Labels printed before this change should be reprinted.**
+  2. The decoder reads old-style labels anyway: vertical de-graining, plus an edge pass that ignores a border or the next label beside the bars.
+  3. A backup read through the centre of the picture, in case the guide box maps to the wrong area on some phones.
+  4. Guidance changed to 25–30 cm.
+  5. A diagnostics overlay with `scandebug=1` in the address.
+- Evidence:
+  - `tests/unit/scanner-printed-labels.test.ts` (old-style labels, all 47 IDs, the centre strips) and 3 new diagnostics tests in `tests/unit/camera-scanner.test.tsx`;
+  - the real scanner in Chromium with a portrait fake camera at 390 × 844, old-style label between two others: read in about 0.9 s; with the guide box deliberately mapped to the wrong area, the backup read it in about 1.4 s; never a neighbour;
+  - new e2e: `tests/e2e/pos-camera-phone.spec.ts`, plus label margin and fit checks in `tests/e2e/staff-planning.spec.ts` (these run in CI's database job on a pull request);
+  - still to do: recheck on the iPhone with `docs/ops/phone-scanning-checklist.md` step 2 (with `#/pos?scandebug=1` if it still fails).
