@@ -12,11 +12,11 @@ import { LoadFailure, Notice } from './ui';
 
 const timeFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', timeStyle: 'short' });
 
-function Grid({ items, orderingOpen }: { items: MenuItem[]; orderingOpen: boolean }) {
+function Grid({ items, orderingOpen, maxPerLine }: { items: MenuItem[]; orderingOpen: boolean; maxPerLine: number }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <MenuItemCard key={item.item_id} item={item} orderingOpen={orderingOpen} />
+        <MenuItemCard key={item.item_id} item={item} orderingOpen={orderingOpen} maxPerLine={maxPerLine} />
       ))}
     </div>
   );
@@ -78,7 +78,7 @@ export function LiveMenu({ variant }: { variant: 'dishes' | 'full' }) {
               <h2 id="dishes" className="font-display text-3xl font-bold">
                 Dishes
               </h2>
-              <Grid items={dishes} orderingOpen={open} />
+              <Grid items={dishes} orderingOpen={open} maxPerLine={menu.data.max_per_line} />
             </section>
             {retail.length > 0 ? (
               <section aria-labelledby="sauces" className="flex flex-col gap-4">
@@ -86,12 +86,12 @@ export function LiveMenu({ variant }: { variant: 'dishes' | 'full' }) {
                   {sauces.heading}
                 </h2>
                 <p className="text-lg">{sauces.body}</p>
-                <Grid items={retail} orderingOpen={open} />
+                <Grid items={retail} orderingOpen={open} maxPerLine={menu.data.max_per_line} />
               </section>
             ) : null}
           </>
         ) : (
-          <Grid items={dishes} orderingOpen={open} />
+          <Grid items={dishes} orderingOpen={open} maxPerLine={menu.data.max_per_line} />
         )}
       </>
     );
