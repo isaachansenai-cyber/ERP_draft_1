@@ -3,7 +3,7 @@
 // stops, failures explained, and nothing is added without a valid quantity.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CameraScanner } from '../../src/components/CameraScanner';
+import { CameraScanner, SCAN_GUIDANCE, scanDebugEnabled } from '../../src/components/CameraScanner';
 import { parseQuantity, ScanConfirmSheet } from '../../src/components/ScanConfirmSheet';
 import type { FrameDecoder } from '../../src/lib/scanner/frameDecoder';
 
@@ -162,6 +162,61 @@ describe('CameraScanner', () => {
     setup({}, false);
     await waitFor(() => expect(screen.getByTestId('camera-scanner-status').textContent).toMatch(/inside the box/));
     expect(screen.queryByRole('button', { name: /Light/ })).toBeNull();
+  });
+});
+
+describe('scanner diagnostics (ADR 0053)', () => {
+  afterEach(() => {
+    window.location.hash = '';
+  });
+
+  it('is off unless scandebug=1 is in the address', () => {
+    expect(scanDebugEnabled({ hash: '#/pos', search: '' })).toBe(false);
+    expect(scanDebugEnabled({ hash: '#/pos?scandebug=1', search: '' })).toBe(true);
+    expect(scanDebugEnabled({ hash: '#/pos?a=b&scandebug=1', search: '' })).toBe(true);
+    expect(scanDebugEnabled({ hash: '', search: '?scandebug=1' })).toBe(true);
+    expect(scanDebugEnabled({ hash: '#/pos?scandebug=10', search: '' })).toBe(false);
+  });
+
+  it('shows the guidance and no diagnostics normally', async () => {
+    setup();
+    await waitFor(() => expect(screen.getByTestId('camera-scanner-status').textContent).toBe(SCAN_GUIDANCE));
+    expect(SCAN_GUIDANCE).toMatch(/25–30 cm/);
+    expect(screen.queryByTestId('scan-diagnostics')).toBeNull();
+  });
+
+  it('with scandebug=1 shows what the phone reports and what the decoder read', async () => {
+    window.location.hash = '#/pos?scandebug=1';
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); // no canvas in jsdom
+    const camera = fakeCamera();
+    const { view, decoder } = fakeDecoder();
+    decoder.last = {
+      path: 'centre',
+      ms: 42,
+      frameWidth: 1080,
+      frameHeight: 1920,
+      region: { x: 1, y: 2, width: 300, height: 100 },
+      raw: 'FG-004',
+    };
+    const onDetected = vi.fn();
+    render(
+      <CameraScanner
+        title="Scan"
+        onDetected={onDetected}
+        onClose={vi.fn()}
+        getStream={async () => camera.stream}
+        getDecoder={async () => decoder}
+      />,
+    );
+    view.code = 'FG-004';
+    await waitFor(() => expect(onDetected).toHaveBeenCalledWith('FG-004'));
+    const diag = screen.getByTestId('scan-diagnostics');
+    await waitFor(() => expect(diag.textContent).toMatch(/scans 1/));
+    expect(diag.textContent).toContain('engine zxing');
+    expect(diag.textContent).toContain('frame 1080×1920');
+    expect(diag.textContent).toContain('box area 1,2 300×100');
+    expect(diag.textContent).toContain('last centre 42 ms raw FG-004');
+    expect(diag.textContent).toContain('last read FG-004');
   });
 });
 
