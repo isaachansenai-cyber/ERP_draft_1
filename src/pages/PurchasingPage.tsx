@@ -60,8 +60,66 @@ interface PurchaseOrder {
   version: number;
   expected_date: string | null;
   created_at: string;
+  close_reason: string | null;
   suppliers: { name: string } | null;
   purchase_order_lines: PoLine[];
+  receipts: Array<{ receipt_number: string; business_date: string }>;
+}
+
+const DAY_MS = 86_400_000;
+function addDays(isoDate: string, days: number): string {
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+function daysBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY_MS);
+}
+
+/** Rubric wording for PO status: Order sent → Received → Closed. */
+function poStatusLabel(po: PurchaseOrder): string {
+  switch (po.status) {
+    case 'draft':
+      return 'Draft';
+    case 'submitted':
+      return 'Order sent';
+    case 'partially_received':
+      return 'Partially received';
+    case 'received':
+      return po.close_reason ? 'Closed (rest not coming)' : 'Received';
+    case 'cancelled':
+      return 'Cancelled';
+    default:
+      return po.status.replace('_', ' ');
+  }
+}
+
+/** Actual receipt date vs the expected date: on time, early or late. */
+function ReceiptTiming({ po }: { po: PurchaseOrder }) {
+  const dates = [...new Set(po.receipts.map((r) => r.business_date))].sort();
+  if (dates.length === 0) return null;
+  return (
+    <ul className="mt-1 flex flex-col text-xs" data-testid={`po-timing-${po.po_number}`}>
+      {dates.map((d) => {
+        if (!po.expected_date) return <li key={d}>Received {d} · no expected date to compare</li>;
+        const diff = daysBetween(po.expected_date, d);
+        return (
+          <li key={d}>
+            Received {d} · expected {po.expected_date} ·{' '}
+            {diff === 0 ? (
+              <span className="font-semibold text-green-800">on time</span>
+            ) : diff < 0 ? (
+              <span className="font-semibold text-green-800">
+                {-diff} day{diff === -1 ? '' : 's'} early
+              </span>
+            ) : (
+              <span className="font-semibold text-red-800">
+                {diff} day{diff === 1 ? '' : 's'} late
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function useSuppliers() {
@@ -95,12 +153,15 @@ function CreatePurchaseOrder({
   suppliers: Supplier[];
   onCreated: () => void;
 }) {
+  const { context } = useAuth();
   const [supplierId, setSupplierId] = useState('');
-  const [expected, setExpected] = useState('');
+  // null = use the date calculated from lead time; a string = the user typed their own date.
+  const [expectedInput, setExpected] = useState<string | null>(null);
   const [packs, setPacks] = useState<Record<string, string>>({});
   const m = useRpcMutation('create_purchase_order', `create-po:${locationId}`, {
     onSuccess: () => {
       setPacks({});
+      setExpected(null);
       onCreated();
     },
   });
@@ -109,6 +170,13 @@ function CreatePurchaseOrder({
   const lines = Object.entries(packs)
     .filter(([, v]) => Number(v) > 0)
     .map(([id, v]) => ({ supplier_item_id: id, packs: v }));
+  // Expected receipt date = today + the longest supplier lead time among the items being ordered.
+  const leadDays = orderable
+    .filter((si) => Number(packs[si.supplier_item_id] ?? 0) > 0 && si.procurement_lead_days !== null)
+    .reduce<number | null>((max, si) => Math.max(max ?? 0, si.procurement_lead_days ?? 0), null);
+  const today = context?.business_date ?? '';
+  const calculated = today && leadDays !== null ? addDays(today, leadDays) : '';
+  const expected = expectedInput ?? calculated;
   return (
     <form
       className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-4"
@@ -133,6 +201,7 @@ function CreatePurchaseOrder({
             onChange={(e) => {
               setSupplierId(e.target.value);
               setPacks({});
+              setExpected(null);
             }}
           >
             <option value="">Choose…</option>
@@ -151,6 +220,22 @@ function CreatePurchaseOrder({
             value={expected}
             onChange={(e) => setExpected(e.target.value)}
           />
+          <p className="text-xs text-slate-700" data-testid="po-expected-basis">
+            {expectedInput !== null && expectedInput !== calculated ? (
+              <>
+                Entered by hand.{' '}
+                {calculated ? (
+                  <button type="button" className="underline" onClick={() => setExpected(null)}>
+                    Use calculated date ({calculated})
+                  </button>
+                ) : null}
+              </>
+            ) : leadDays !== null ? (
+              `Calculated: today + ${leadDays} day${leadDays === 1 ? '' : 's'} (longest supplier lead time on this order).`
+            ) : (
+              'Fills in from the supplier lead time once you enter packs.'
+            )}
+          </p>
         </Field>
       </div>
       {supplier && orderable.length === 0 ? (
@@ -366,13 +451,14 @@ function PoCard({ po, onChange }: { po: PurchaseOrder; onChange: () => void }) {
           {po.po_number} · {po.suppliers?.name}
         </p>
         <Badge tone={po.status === 'received' ? 'good' : po.status === 'cancelled' ? 'bad' : 'neutral'}>
-          {po.status.replace('_', ' ')}
+          {poStatusLabel(po)}
         </Badge>
       </div>
       <p className="text-xs text-slate-600">
         Created {formatDateTime(po.created_at)}
         {po.expected_date ? ` · expected ${po.expected_date}` : ''}
       </p>
+      <ReceiptTiming po={po} />
       <table className="mt-2 w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-slate-300 text-left">
@@ -474,7 +560,7 @@ function PurchaseOrders({ locationId }: { locationId: string }) {
       const { data, error } = await supabase
         .from('purchase_orders')
         .select(
-          'po_id, po_number, supplier_id, status, version, expected_date, created_at, suppliers(name), purchase_order_lines(po_line_id, line_no, item_id, ordered_packs, received_packs, cancelled_packs, pack_base_qty, pack_cost_cents, items!purchase_order_lines_item_id_fkey(name, base_unit, requires_use_by))',
+          'po_id, po_number, supplier_id, status, version, expected_date, created_at, close_reason, suppliers(name), receipts(receipt_number, business_date), purchase_order_lines(po_line_id, line_no, item_id, ordered_packs, received_packs, cancelled_packs, pack_base_qty, pack_cost_cents, items!purchase_order_lines_item_id_fkey(name, base_unit, requires_use_by))',
         )
         .eq('location_id', locationId)
         .order('created_at', { ascending: false })

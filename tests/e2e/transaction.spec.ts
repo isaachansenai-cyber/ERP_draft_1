@@ -154,7 +154,7 @@ test('a manager creates, submits and partially receives a purchase order; stock 
   await page.getByRole('button', { name: 'Create draft PO' }).click();
   await expect(page.getByText('Draft purchase order created.')).toBeVisible();
   await page.getByRole('button', { name: 'Submit (placed outside the app)' }).first().click();
-  await expect(page.getByText('submitted').first()).toBeVisible();
+  await expect(page.getByText('Order sent').first()).toBeVisible();
   await page.getByRole('button', { name: 'Receive…' }).first().click();
   await page.getByLabel('ING-007 packs received').fill('1');
   await page.getByRole('button', { name: 'Post receipt' }).click();
