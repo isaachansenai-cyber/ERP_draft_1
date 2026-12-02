@@ -14,6 +14,7 @@ const NAV: NavItem[] = [
   { to: '/dashboard', label: 'Financial Dashboard', end: false, managersOnly: true },
   { to: '/pos', label: 'POS', end: false },
   { to: '/kitchen', label: 'Kitchen', end: false },
+  { to: '/production', label: 'Production report', end: false, managersOnly: true },
   { to: '/inventory', label: 'Inventory', end: false, employee: { to: '/inventory/waste', label: 'Waste reports' } },
   { to: '/returns', label: 'Refunds & returns', end: false },
   { to: '/customer-invoices', label: 'Customer invoices', end: false, managersOnly: true },

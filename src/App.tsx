@@ -20,6 +20,7 @@ const KitchenPage = lazy(() => import('./pages/KitchenPage').then((m) => ({ defa
 const LabelsPage = lazy(() => import('./pages/LabelsPage').then((m) => ({ default: m.LabelsPage })));
 const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ default: m.PlanningPage })));
 const PosPage = lazy(() => import('./pages/PosPage').then((m) => ({ default: m.PosPage })));
+const ProductionPage = lazy(() => import('./pages/ProductionPage').then((m) => ({ default: m.ProductionPage })));
 const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const StaffPage = lazy(() => import('./pages/StaffPage').then((m) => ({ default: m.StaffPage })));
@@ -93,6 +94,14 @@ export function App() {
           />
           <Route path="pos" element={<PosPage />} />
           <Route path="kitchen" element={<KitchenPage />} />
+          <Route
+            path="production"
+            element={
+              <ManagersOnly>
+                <ProductionPage />
+              </ManagersOnly>
+            }
+          />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="inventory/:tab" element={<InventoryPage />} />
           <Route path="returns" element={<ReturnsPage />} />
