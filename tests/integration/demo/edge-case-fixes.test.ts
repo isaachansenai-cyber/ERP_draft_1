@@ -159,7 +159,11 @@ describe('receipt correction (edge case 2b)', () => {
     expect(again.data.correction_id).toBe(corrected.data.correction_id);
 
     const after = await valuation();
-    expect(Number(after.avg)).toBeCloseTo(Number(before.avg), 6);
+    // As if one pack had been received at the PO price in the first place: the stock
+    // before the receipt, blended with that pack (earlier tests may have moved the average).
+    const expectedAvg =
+      (Number(before.qty) * Number(before.avg) + po.si.cost / 100) / (Number(before.qty) + po.si.pack);
+    expect(Number(after.avg)).toBeCloseTo(expectedAvg, 5);
     expect(Number(after.qty) - Number(before.qty)).toBeCloseTo(po.si.pack, 6);
     const [lot] = await sql<{ on_hand: string }>(
       `select on_hand::text from public.stock_balances where lot_id = $1 and condition = 'sellable'`,
