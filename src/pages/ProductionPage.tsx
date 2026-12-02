@@ -204,7 +204,7 @@ export function ProductionPage() {
         .lt('recorded_at', `${nextDay(to)}T12:00:00Z`)
         .limit(2000);
       if (remakes.error) throw remakes.error;
-      return buildReport((orders.data ?? []) as OrderRow[], (remakes.data ?? []) as RemakeRow[]);
+      return buildReport((orders.data ?? []) as unknown as OrderRow[], (remakes.data ?? []) as unknown as RemakeRow[]);
     },
   });
 
