@@ -130,9 +130,9 @@ function buildReport(orders: OrderRow[], remakes: RemakeRow[]) {
       if (minutes !== null && !scrap) d.minutes.push(minutes);
       dishes.set(l.item_id, d);
     }
-    const cost = o.order_issue_costs
-      .filter((c) => c.purpose === 'kitchen')
-      .reduce((a, c) => a + Number(c.issued_cost), 0);
+    // issued_cost is stored in dollars (as the dashboard's COGS is); the report works in cents.
+    const cost =
+      o.order_issue_costs.filter((c) => c.purpose === 'kitchen').reduce((a, c) => a + Number(c.issued_cost), 0) * 100;
     runs.push({
       orderId: o.order_id,
       orderNumber: o.order_number,
