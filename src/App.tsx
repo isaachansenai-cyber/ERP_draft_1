@@ -22,6 +22,7 @@ const PlanningPage = lazy(() => import('./pages/PlanningPage').then((m) => ({ de
 const PosPage = lazy(() => import('./pages/PosPage').then((m) => ({ default: m.PosPage })));
 const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const StaffPage = lazy(() => import('./pages/StaffPage').then((m) => ({ default: m.StaffPage })));
 
 /** Screens employees do not use (ADR 0033). The server refuses their data as well. */
@@ -135,6 +136,14 @@ export function App() {
             element={
               <ManagersOnly>
                 <SettingsPage />
+              </ManagersOnly>
+            }
+          />
+          <Route
+            path="about"
+            element={
+              <ManagersOnly>
+                <AboutPage />
               </ManagersOnly>
             }
           />
