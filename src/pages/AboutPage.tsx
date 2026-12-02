@@ -67,7 +67,7 @@ export function AboutPage() {
           How this ERP was built
         </h1>
         <p className="text-sm text-slate-700" data-testid="about-snapshot">
-          A snapshot as of {SNAPSHOT_DATE}. It is not updated automatically.
+          Snapshot as of {SNAPSHOT_DATE}.
         </p>
       </div>
 
@@ -143,7 +143,7 @@ export function AboutPage() {
         </section>
         <section aria-labelledby="about-facts" className="rounded-lg border border-slate-300 bg-white p-4">
           <h2 id="about-facts" className="text-lg font-semibold">
-            At a glance ({SNAPSHOT_DATE})
+            At a glance
           </h2>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             {FACTS.map(([k, v]) => (

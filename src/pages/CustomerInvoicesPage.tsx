@@ -116,9 +116,7 @@ export function CustomerInvoicesPage() {
           Clear
         </Button>
       </form>
-      <h2 className="text-lg font-semibold">
-        {searching ? 'Search results (up to 50, newest first)' : 'Newest 10 orders'}
-      </h2>
+      <h2 className="text-lg font-semibold">{searching ? 'Search results' : 'Newest 10 orders'}</h2>
       {invoices.isPending ? (
         <Loading />
       ) : invoices.error ? (

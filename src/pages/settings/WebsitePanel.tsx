@@ -466,8 +466,9 @@ export function WebsitePanel() {
 
       <section aria-labelledby="web-hours-heading" className="flex flex-col gap-3">
         <h2 id="web-hours-heading" className="text-lg font-semibold">
-          Opening hours (pickup times are offered only inside these)
+          Opening hours
         </h2>
+        <p className="text-sm text-slate-700">Pickup times are offered only inside these hours.</p>
         <div className="grid gap-3 lg:grid-cols-3">
           {locations.data!.map((l) => (
             <LocationHours

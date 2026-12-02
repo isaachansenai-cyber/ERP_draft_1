@@ -113,7 +113,7 @@ test('an employee clocks in, takes a break and clocks out on the server clock; a
 
   await signIn(page, 'DEMO-LOC-SLC-EMP-1');
   await page.goto('./#/staff');
-  await expect(page.getByRole('heading', { name: /My published shifts/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /My shifts/ })).toBeVisible();
   await expect(page.locator('li', { hasText: 'LOC-SLC' }).first()).toBeVisible();
   await expect(page.getByTestId('clock-status')).toContainText('Not clocked in');
   await page.getByRole('button', { name: 'Clock in here' }).click();

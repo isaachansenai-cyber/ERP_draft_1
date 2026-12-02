@@ -127,7 +127,7 @@ export function InventoryTurnoverPanel({
       {r.weeks.length > 1 ? (
         <section aria-labelledby="turnover-trend" className="flex flex-col gap-3">
           <h2 id="turnover-trend" className="text-lg font-bold">
-            Weekly trend (all locations in scope)
+            Weekly trend
           </h2>
           <div className="grid gap-4 lg:grid-cols-2">
             <WeeklyChart

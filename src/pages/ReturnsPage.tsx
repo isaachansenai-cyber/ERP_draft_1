@@ -442,7 +442,7 @@ function ExchangeForm({ data, locationId, needsApproval, onDone }: FormProps) {
         });
       }}
     >
-      <h3 className="font-semibold">Exchange (retail)</h3>
+      <h3 className="font-semibold">Retail exchange</h3>
       {editor('exc')}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Replacement item" htmlFor="exchange-item">

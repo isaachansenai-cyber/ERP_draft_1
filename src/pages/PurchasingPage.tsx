@@ -213,7 +213,7 @@ function CreatePurchaseOrder({
         });
       }}
     >
-      <h2 className="text-lg font-semibold">New purchase order (draft)</h2>
+      <h2 className="text-lg font-semibold">New purchase order</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Supplier" htmlFor="po-supplier">
           <select
@@ -360,7 +360,8 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
         });
       }}
     >
-      <h3 className="font-semibold">Receive delivery — enter only what actually arrived</h3>
+      <h3 className="font-semibold">Receive delivery</h3>
+      <p className="text-sm text-slate-700">Enter only what actually arrived.</p>
       <FormScanButton
         title="Scan delivered items"
         context="receiving"

@@ -65,7 +65,7 @@ describe('How this ERP was built', () => {
   it('is a dated snapshot naming the AI and services used', () => {
     render(<AboutPage />);
     expect(screen.getByRole('heading', { name: 'How this ERP was built' })).toBeTruthy();
-    expect(screen.getByTestId('about-snapshot').textContent).toMatch(/snapshot as of 2026-12-02/);
+    expect(screen.getByTestId('about-snapshot').textContent).toMatch(/Snapshot as of 2026-12-02/);
     expect(screen.getByRole('heading', { name: /Claude Code \(Anthropic\)/ })).toBeTruthy();
     expect(screen.getByRole('heading', { name: /Ask the ERP/ })).toBeTruthy();
     for (const s of ['Supabase', 'GitHub', 'Vercel']) expect(screen.getByTestId(`about-${s}`)).toBeTruthy();

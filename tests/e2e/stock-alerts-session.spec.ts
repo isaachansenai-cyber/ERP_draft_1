@@ -178,7 +178,7 @@ test('signing out on one device leaves the same account signed in on another', a
   await a.getByRole('button', { name: 'Sign out' }).click();
   await expect(a.getByLabel('Email')).toBeVisible();
   await b.goto('./#/pos');
-  await expect(b.getByRole('heading', { name: /Staff POS/ })).toBeVisible();
+  await expect(b.getByRole('heading', { name: /^POS — / })).toBeVisible();
   await expect(b.getByRole('button', { name: /barbecue sauce/i }).first()).toBeVisible();
   await a.context().close();
   await b.context().close();

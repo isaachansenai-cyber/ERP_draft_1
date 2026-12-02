@@ -61,9 +61,8 @@ export function ReceiptCorrections({ poId, onChange }: { poId: string; onChange:
     >
       <h3 className="font-semibold">Correct a receipt</h3>
       <p className="text-sm text-slate-800">
-        Fix packs or pack cost keyed wrongly. The original receipt stays on record; stock still in the lot and the
-        average cost move to the corrected figures. Cost already used in orders stays in past COGS and is shown on the
-        correction.
+        Fix packs or pack cost keyed wrongly. The original receipt stays on record; cost already used stays in past
+        COGS.
       </p>
       {lines.data.map((l) => (
         <CorrectionForm

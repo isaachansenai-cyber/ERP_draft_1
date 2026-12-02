@@ -58,9 +58,7 @@ function ReorderAlertsCard({ locationId }: { locationId: string }) {
           <Badge tone="good">All above</Badge>
         )}
       </h2>
-      <p className="text-xs text-slate-600">
-        Checked {formatDateTime(alerts.data.refreshed_at)} · refreshes every minute
-      </p>
+      <p className="text-xs text-slate-600">Checked {formatDateTime(alerts.data.refreshed_at)}</p>
       {items.length === 0 ? (
         <div className="mt-2">
           <Empty>No item is below its reorder point.</Empty>
@@ -146,8 +144,8 @@ function CountVarianceCard({ locationId }: { locationId: string }) {
         )}
       </h2>
       <p className="text-xs text-slate-600">
-        Stock counts posted in the last {alerts.data.days} days where the shelf differed from the system by more than{' '}
-        {alerts.data.threshold_pct}%. Usually unrecorded waste, portioning or a receiving mistake.
+        Counts in the last {alerts.data.days} days that were off by more than {alerts.data.threshold_pct}%, often from
+        unrecorded waste, portioning or a receiving mistake.
       </p>
       {items.length === 0 ? (
         <div className="mt-2">
@@ -631,9 +629,9 @@ const TODAY_COLUMNS: Array<{ key: keyof SummaryRow; label: string; money?: boole
   { key: 'completed_orders', label: 'Completed orders', sum: true },
   { key: 'net_sales_cents', label: 'Net sales', money: true, sum: true },
   { key: 'recorded_tenders_cents', label: 'Recorded payments', money: true, sum: true },
-  { key: 'average_order_value_cents', label: 'Avg order value', money: true },
+  { key: 'average_order_value_cents', label: 'Average order value', money: true },
   { key: 'cancelled_orders', label: 'Cancelled orders', sum: true },
-  { key: 'average_fulfillment_minutes', label: 'Avg fulfillment (min)' },
+  { key: 'average_fulfillment_minutes', label: 'Average fulfillment (min)' },
 ];
 
 /**
