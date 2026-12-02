@@ -4,6 +4,7 @@ import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { SupplierDetailsForm, SupplierRequestsList } from '../components/SupplierRequests';
 import { FormScanButton } from '../components/FormScanButton';
+import { ReceiptCorrections } from '../components/ReceiptCorrections';
 import {
   Badge,
   Button,
@@ -17,6 +18,7 @@ import {
   ScrollRegion,
 } from '../components/ui';
 import { formatCents, formatDateTime, parseDollarsToCents } from '../lib/format';
+import { priceFarFromPo } from '../lib/receiving';
 import { callRpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import { useRpcMutation } from '../lib/useRpcMutation';
@@ -320,6 +322,7 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
   const open = po.purchase_order_lines;
   const [slip, setSlip] = useState('');
   const [ack, setAck] = useState(false);
+  const [priceAck, setPriceAck] = useState(false);
   const [rows, setRows] = useState<Record<string, { packs: string; lot: string; useBy: string; packCost: string }>>({});
   const m = useRpcMutation('receive_purchase_order', `receive:${po.po_id}:${po.version}`, { onSuccess: onDone });
   const set = (id: string, patch: Partial<{ packs: string; lot: string; useBy: string; packCost: string }>) =>
@@ -336,6 +339,12 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
   const over = open.some(
     (l) => Number(rows[l.po_line_id]?.packs ?? 0) + Number(l.received_packs) > Number(l.ordered_packs),
   );
+  // Price check (ADR 0055): a pack cost far from the PO's is usually a typo.
+  const priceOff = open.filter((l) => {
+    const r = rows[l.po_line_id];
+    if (!r || !(Number(r.packs) > 0) || !r.packCost) return false;
+    return priceFarFromPo(parseDollarsToCents(r.packCost), l.pack_cost_cents);
+  });
   return (
     <form
       className="mt-2 flex flex-col gap-2 rounded-md border border-emerald-700 bg-emerald-50 p-3"
@@ -347,6 +356,7 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
           p_packing_slip_ref: slip || (null as unknown as string),
           p_lines: lines,
           p_acknowledge_over_receipt: ack,
+          p_acknowledge_price_check: priceAck,
         });
       }}
     >
@@ -441,7 +451,32 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
           acknowledge this is more than was ordered (recorded in the audit log)
         </label>
       ) : null}
-      <Button type="submit" disabled={!m.canPost || lines.length === 0 || (over && !ack)}>
+      {priceOff.length ? (
+        <div className="rounded-md border-l-4 border-amber-600 bg-amber-50 p-2 text-sm" role="alert">
+          <p className="font-semibold">Check these prices: more than 50% away from the purchase order.</p>
+          <ul className="list-disc pl-5">
+            {priceOff.map((l) => (
+              <li key={l.po_line_id}>
+                {l.items?.name}: entered {formatCents(parseDollarsToCents(rows[l.po_line_id]!.packCost) ?? 0)} per pack,
+                ordered at {formatCents(l.pack_cost_cents)}
+              </li>
+            ))}
+          </ul>
+          <label className="mt-1 flex min-h-11 items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              className="h-6 w-6"
+              checked={priceAck}
+              onChange={(e) => setPriceAck(e.target.checked)}
+            />
+            The invoice really shows this price (recorded in the audit log)
+          </label>
+        </div>
+      ) : null}
+      <Button
+        type="submit"
+        disabled={!m.canPost || lines.length === 0 || (over && !ack) || (priceOff.length > 0 && !priceAck)}
+      >
         Post receipt
       </Button>
       <MutationStatus
@@ -456,6 +491,7 @@ function ReceiveForm({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) 
 
 function PoCard({ po, onChange, closed = false }: { po: PurchaseOrder; onChange: () => void; closed?: boolean }) {
   const [receiving, setReceiving] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const [reason, setReason] = useState('');
   const submit = useRpcMutation('submit_purchase_order', `submit-po:${po.po_id}:${po.version}`, {
     onSuccess: onChange,
@@ -519,7 +555,13 @@ function PoCard({ po, onChange, closed = false }: { po: PurchaseOrder; onChange:
             {receiving ? 'Close receiving' : 'Receive…'}
           </Button>
         ) : null}
+        {po.receipts.length > 0 ? (
+          <Button variant="secondary" onClick={() => setCorrecting((c) => !c)}>
+            {correcting ? 'Close corrections' : 'Correct a receipt…'}
+          </Button>
+        ) : null}
       </div>
+      {correcting ? <ReceiptCorrections poId={po.po_id} onChange={onChange} /> : null}
       <MutationStatus
         state={submit.state}
         successText="Purchase order submitted."

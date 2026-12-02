@@ -97,6 +97,93 @@ function ReorderAlertsCard({ locationId }: { locationId: string }) {
   );
 }
 
+interface CountVarianceAlerts {
+  threshold_pct: number;
+  days: number;
+  alerts: Array<{
+    count_id: string;
+    location_id: string;
+    item_id: string;
+    name: string;
+    base_unit: string;
+    counted_on: string;
+    counted_by: string | null;
+    expected_qty: string;
+    counted_qty: string;
+    variance: string;
+    variance_pct: number | null;
+    variance_value_cents: number;
+  }>;
+}
+
+/**
+ * Stock that went missing (or appeared) without a record shows up as a count
+ * difference. Recent counts that missed by more than 10% are listed here so the
+ * manager looks into them (ADR 0055).
+ */
+function CountVarianceCard({ locationId }: { locationId: string }) {
+  const alerts = useQuery({
+    queryKey: ['count-variance-alerts', locationId],
+    queryFn: () => callRpc<CountVarianceAlerts>('get_count_variance_alerts', { p_location_id: locationId }),
+  });
+  if (alerts.isPending) return <Loading label="Checking recent counts…" />;
+  if (alerts.error) return <QueryError error={alerts.error} onRetry={() => void alerts.refetch()} />;
+  const items = alerts.data.alerts;
+  return (
+    <section
+      aria-labelledby="count-variance-heading"
+      className={`rounded-lg border-2 bg-white p-4 ${items.length ? 'border-amber-600' : 'border-slate-300'}`}
+      data-testid="count-variance-alerts"
+    >
+      <h2 id="count-variance-heading" className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+        Count differences to look into
+        {items.length ? (
+          <Badge tone="warn">
+            {items.length} off by more than {alerts.data.threshold_pct}%
+          </Badge>
+        ) : (
+          <Badge tone="good">None</Badge>
+        )}
+      </h2>
+      <p className="text-xs text-slate-600">
+        Stock counts posted in the last {alerts.data.days} days where the shelf differed from the system by more than{' '}
+        {alerts.data.threshold_pct}%. Usually unrecorded waste, portioning or a receiving mistake.
+      </p>
+      {items.length === 0 ? (
+        <div className="mt-2">
+          <Empty>No recent count was off by more than {alerts.data.threshold_pct}%.</Empty>
+        </div>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-2">
+          {items.map((a) => (
+            <li
+              key={`${a.count_id}-${a.item_id}`}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 pb-2 text-sm"
+              data-testid={`count-variance-${a.item_id}`}
+            >
+              <span className="mr-auto">
+                <span className="font-mono">{a.item_id}</span> <span className="font-semibold">{a.name}</span> ·
+                expected {trim(a.expected_qty)} {a.base_unit}, counted {trim(a.counted_qty)} {a.base_unit} (
+                {Number(a.variance) > 0 ? '+' : ''}
+                {trim(a.variance)} {a.base_unit}
+                {a.variance_pct === null ? '' : `, ${a.variance_pct > 0 ? '+' : ''}${a.variance_pct}%`},{' '}
+                {money(a.variance_value_cents)}) · counted {a.counted_on}
+                {a.counted_by ? ` by ${a.counted_by}` : ''}
+              </span>
+              <Link
+                to={`/inventory?chart=${encodeURIComponent(a.item_id)}`}
+                className="inline-flex min-h-11 items-center underline"
+              >
+                View chart
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 interface Tile {
   label: string;
   value: string;
@@ -773,6 +860,9 @@ export function OverviewPage() {
       {context.is_owner ? <SupplierRequestsCard /> : null}
 
       {selectedLocation?.role === 'manager' ? <ReorderAlertsCard locationId={selectedLocation.location_id} /> : null}
+      {selectedLocation && selectedLocation.role !== 'employee' ? (
+        <CountVarianceCard locationId={selectedLocation.location_id} />
+      ) : null}
 
       {context.roles.length === 0 ? (
         <Notice tone="warning" title="No location access">
