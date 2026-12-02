@@ -124,6 +124,8 @@ describe('AC04 receiving uses the pack conversion and verified units only', () =
       p_expected_version: po.version,
       p_packing_slip_ref: null,
       p_lines: [{ po_line_id: po.poLineId, packs: 1, pack_cost_cents: 8000, use_by_date: useBy() }],
+      // $80 against the PO's $50 a pack is more than 50% off: acknowledged deliberately (ADR 0055).
+      p_acknowledge_price_check: true,
     });
     const [expected] = await sql<{ v: string }>(
       `select round(($1::numeric * $2::numeric + 10000 * 0.008) / ($1::numeric + 10000), 8)::text v`,

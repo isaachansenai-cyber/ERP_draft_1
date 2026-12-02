@@ -1179,6 +1179,19 @@ isOneToOne: false
       referencedColumns: ["receipt_id"]
     }
                   ]
+                },"receipt_corrections": {
+                  Row: {
+                    "already_issued_cost_difference_cents": number,"already_issued_qty": number,"correction_id": string,"corrected_at": string,"corrected_by": string,"from_base_quantity": number,"from_unit_cost": number,"inventory_value_change_cents": number,"item_id": string,"location_id": string,"lot_id": string,"lot_remaining_before": number,"note": string,"reason_code": string,"receipt_id": string,"receipt_line_id": string,"request_key": string | null,"to_base_quantity": number,"to_unit_cost": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "already_issued_cost_difference_cents": number,"already_issued_qty": number,"correction_id"?: string,"corrected_at"?: string,"corrected_by": string,"from_base_quantity": number,"from_unit_cost": number,"inventory_value_change_cents": number,"item_id": string,"location_id": string,"lot_id": string,"lot_remaining_before": number,"note": string,"reason_code": string,"receipt_id": string,"receipt_line_id": string,"request_key"?: string | null,"to_base_quantity": number,"to_unit_cost": number
+                  }
+                  Update: {
+                    "already_issued_cost_difference_cents"?: number,"already_issued_qty"?: number,"correction_id"?: string,"corrected_at"?: string,"corrected_by"?: string,"from_base_quantity"?: number,"from_unit_cost"?: number,"inventory_value_change_cents"?: number,"item_id"?: string,"location_id"?: string,"lot_id"?: string,"lot_remaining_before"?: number,"note"?: string,"reason_code"?: string,"receipt_id"?: string,"receipt_line_id"?: string,"request_key"?: string | null,"to_base_quantity"?: number,"to_unit_cost"?: number
+                  }
+                  Relationships: [
+                  ]
                 },"receipts": {
                   Row: {
                     "business_date": string,"location_id": string,"note": string | null,"over_receipt_acknowledged_by": string | null,"packing_slip_ref": string | null,"po_id": string | null,"provenance": string,"receipt_id": string,"receipt_number": string,"received_at": string,"received_by": string,"request_key": string | null,"supplier_id": string
@@ -2436,6 +2449,9 @@ isOneToOne: false
 "correct_time_entry":
 { Args: { "p_breaks"?: Json,"p_clock_in_at": string,"p_clock_out_at": string,"p_expected_version": number,"p_reason": string,"p_request_key": string,"p_time_entry_id": string }; Returns: Json
                            },
+"correct_receipt_line":
+{ Args: { "p_note"?: string,"p_pack_cost_cents"?: number,"p_packs"?: number,"p_reason_code"?: string,"p_receipt_line_id": string,"p_request_key": string }; Returns: Json
+                           },
 "create_customer":
 { Args: { "p_display_name": string,"p_email"?: string,"p_location_id": string,"p_phone"?: string,"p_request_key": string }; Returns: Json
                            },
@@ -2481,6 +2497,9 @@ isOneToOne: false
 "end_break":
 { Args: { "p_request_key": string }; Returns: Json
                            },
+"get_count_variance_alerts":
+{ Args: { "p_days"?: number,"p_location_id"?: string }; Returns: Json
+                           },
 "get_demand_forecast":
 { Args: { "p_as_of"?: string,"p_days"?: number,"p_location_id": string,"p_source"?: string }; Returns: Json
                            },
@@ -2488,6 +2507,9 @@ isOneToOne: false
 { Args: { "p_item_id": string,"p_location_id": string,"p_source"?: string }; Returns: Json
                            },
 "get_closed_purchase_orders":
+{ Args: { "p_location_id": string }; Returns: Json
+                           },
+"get_expiry_warnings":
 { Args: { "p_location_id": string }; Returns: Json
                            },
 "get_hours_report":
@@ -2510,6 +2532,9 @@ isOneToOne: false
                            },
 "get_pos_menu":
 { Args: { "p_location_id": string }; Returns: Json
+                           },
+"get_po_receipt_lines":
+{ Args: { "p_po_id": string }; Returns: Json
                            },
 "get_public_app_mode":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -2605,7 +2630,7 @@ isOneToOne: false
 { Args: { "p_location_id": string,"p_note"?: string,"p_request_key": string }; Returns: Json
                            },
 "receive_purchase_order":
-{ Args: { "p_acknowledge_over_receipt"?: boolean,"p_expected_version": number,"p_lines": Json,"p_note"?: string,"p_packing_slip_ref": string,"p_po_id": string,"p_request_key": string }; Returns: Json
+{ Args: { "p_acknowledge_over_receipt"?: boolean,"p_acknowledge_price_check"?: boolean,"p_expected_version": number,"p_lines": Json,"p_note"?: string,"p_packing_slip_ref": string,"p_po_id": string,"p_request_key": string }; Returns: Json
                            },
 "receive_transfer":
 { Args: { "p_expected_version": number,"p_lines": Json,"p_request_key": string,"p_transfer_id": string }; Returns: Json
