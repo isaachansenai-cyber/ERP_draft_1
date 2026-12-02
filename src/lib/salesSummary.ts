@@ -72,8 +72,8 @@ export const SALES_COLUMNS: Column[] = [
   { key: 'tax_cents', label: 'Tax (separate)', money: true },
   { key: 'recorded_tenders_cents', label: 'Recorded payments', money: true },
   { key: 'recorded_refunds_cents', label: 'Recorded refunds paid out', money: true },
-  { key: 'average_order_value_cents', label: 'Avg order value', money: true },
-  { key: 'average_fulfillment_minutes', label: 'Avg fulfillment (min)' },
+  { key: 'average_order_value_cents', label: 'Average order value', money: true },
+  { key: 'average_fulfillment_minutes', label: 'Average fulfillment (min)' },
   { key: 'cancelled_orders', label: 'Cancelled orders' },
 ];
 

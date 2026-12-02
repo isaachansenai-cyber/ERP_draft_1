@@ -193,7 +193,7 @@ function DraftEditor({
         });
       }}
     >
-      <h3 className="font-semibold">
+      <h3 className="flex flex-wrap items-center gap-2 font-semibold">
         Draft version {draft.version_no} <Badge tone="warn">Not in use until activated</Badge>
       </h3>
       <ul className="flex flex-col gap-2">

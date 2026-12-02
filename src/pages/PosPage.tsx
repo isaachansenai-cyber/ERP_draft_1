@@ -432,7 +432,7 @@ export function PosPage() {
     <section aria-labelledby="pos-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 id="pos-heading" className="mr-auto text-2xl font-bold">
-          Staff POS — {selectedLocation.location_name}
+          POS — {selectedLocation.location_name}
         </h1>
         <form onSubmit={onScan} className="flex flex-wrap items-end gap-2">
           <Field label="Scan or type item code" htmlFor="scan-input">

@@ -161,7 +161,7 @@ function MyTime({ locationId, today }: { locationId: string; today: string }) {
 
       <section className="flex flex-col gap-2" aria-labelledby="my-shifts-heading">
         <h2 id="my-shifts-heading" className="text-lg font-semibold">
-          My published shifts (next 14 days)
+          My shifts: next 14 days
         </h2>
         {status.data.upcoming_shifts.length === 0 ? (
           <Empty>No published shifts.</Empty>
@@ -179,7 +179,7 @@ function MyTime({ locationId, today }: { locationId: string; today: string }) {
 
       <section className="flex flex-col gap-2" aria-labelledby="my-hours-heading">
         <h2 id="my-hours-heading" className="text-lg font-semibold">
-          My hours (last 14 days, split at local midnight)
+          My hours
         </h2>
         {hours.isPending ? (
           <Loading />
@@ -404,7 +404,7 @@ function SchedulePanel({ locationId, today }: { locationId: string; today: strin
           });
         }}
       >
-        <h2 className="w-full text-lg font-semibold">New shift (draft until published)</h2>
+        <h2 className="w-full text-lg font-semibold">New shift</h2>
         <Field label="Staff member" htmlFor="shift-employee">
           <select
             id="shift-employee"

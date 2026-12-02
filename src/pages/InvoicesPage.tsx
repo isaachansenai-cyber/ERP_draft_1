@@ -499,7 +499,7 @@ function InvoiceDetailPanel({ invoiceId, onChanged }: { invoiceId: string; onCha
       data-testid="invoice-detail"
     >
       <h3 className="text-lg font-semibold">
-        Invoice {d.invoice_number} · revision {d.revision} · {modeLabel(d.record_mode)}
+        Invoice {d.invoice_number} · Revision {d.revision} · {modeLabel(d.record_mode)}
       </h3>
       <p className="text-sm">
         Total {formatCents(d.total_cents)} · paid {formatCents(d.paid_cents)} · credited {formatCents(d.credited_cents)}{' '}

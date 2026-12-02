@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { ApprovalFields, approvalArgs, emptyApproval, type Approval } from '../components/ApprovalFields';
 import { Badge, Button, Empty, Field, inputClass, Loading, MutationStatus, Notice, QueryError } from '../components/ui';
 import { formatCents, formatDateTime } from '../lib/format';
+import { callRpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import { useRpcMutation } from '../lib/useRpcMutation';
 import { formatKitchenTime, kitchenSchedule } from '../lib/webOrders';
@@ -92,7 +93,45 @@ function ageMinutes(iso: string): number {
   return Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
 }
 
-function OrderCard({ order, locationId, isManager }: { order: KitchenOrder; locationId: string; isManager: boolean }) {
+/** Reserved stock that expires before the order is due, or by tomorrow (ADR 0055). */
+export interface ExpiryWarning {
+  order_id: string;
+  pickup_code: string;
+  due_date: string;
+  items: Array<{ item_id: string; name: string; use_by_date: string; quantity: string; base_unit: string }>;
+}
+
+function useExpiryWarnings(locationId: string | undefined) {
+  return useQuery({
+    queryKey: ['expiry-warnings', locationId],
+    enabled: Boolean(locationId),
+    queryFn: () =>
+      callRpc<{ today: string; orders: ExpiryWarning[] }>('get_expiry_warnings', { p_location_id: locationId! }),
+    refetchInterval: 60_000,
+  });
+}
+
+/** One sentence per order: what expires, when, and what to do. */
+export function expiryMessage(w: ExpiryWarning, today: string): string {
+  const parts = w.items.map(
+    (i) =>
+      `${i.name} (${Number(i.quantity)} ${i.base_unit}) expires ${i.use_by_date === today ? 'today' : i.use_by_date}`,
+  );
+  const due = w.due_date > today ? ` before this order is due on ${w.due_date}` : '';
+  return `Reserved stock expiring${due}: ${parts.join('; ')}. Start it before then, or a manager may need to cancel it.`;
+}
+
+function OrderCard({
+  order,
+  locationId,
+  isManager,
+  expiry,
+}: {
+  order: KitchenOrder;
+  locationId: string;
+  isManager: boolean;
+  expiry?: string;
+}) {
   const queryClient = useQueryClient();
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['kitchen', locationId] });
@@ -156,6 +195,15 @@ function OrderCard({ order, locationId, isManager }: { order: KitchenOrder; loca
           </li>
         ))}
       </ul>
+      {expiry ? (
+        <p
+          role="alert"
+          className="rounded-md border-l-4 border-amber-600 bg-amber-50 p-2 text-sm text-amber-950"
+          data-testid={`expiry-${order.pickup_code}`}
+        >
+          {expiry}
+        </p>
+      ) : null}
       {order.note ? <p className="text-sm italic">Note: {order.note}</p> : null}
       {order.estimated_ready_at ? <p className="text-xs">ETA {formatDateTime(order.estimated_ready_at)}</p> : null}
 
@@ -333,7 +381,11 @@ export function KitchenPage() {
   const { selectedLocation } = useAuth();
   const locationId = selectedLocation?.location_id;
   const queue = useKitchenQueue(locationId);
+  const expiry = useExpiryWarnings(locationId);
   if (!selectedLocation || !locationId) return <Notice tone="warning">Choose a location.</Notice>;
+  const expiryByOrder = new Map(
+    (expiry.data?.orders ?? []).map((w) => [w.order_id, expiryMessage(w, expiry.data!.today)] as const),
+  );
   const isManager = selectedLocation.role !== 'employee';
   return (
     <section aria-labelledby="kitchen-heading" className="flex flex-col gap-4">
@@ -377,6 +429,7 @@ export function KitchenPage() {
                         order={o}
                         locationId={locationId}
                         isManager={isManager}
+                        expiry={expiryByOrder.get(o.order_id)}
                       />
                     ))}
                   </ul>
@@ -388,6 +441,7 @@ export function KitchenPage() {
             orders={queue.data.filter((o) => scheduleOf(o).laterDay)}
             locationId={locationId}
             isManager={isManager}
+            expiryByOrder={expiryByOrder}
           />
         </div>
       )}
@@ -400,10 +454,12 @@ function ScheduledLane({
   orders,
   locationId,
   isManager,
+  expiryByOrder,
 }: {
   orders: KitchenOrder[];
   locationId: string;
   isManager: boolean;
+  expiryByOrder: Map<string, string>;
 }) {
   return (
     <div className="rounded-lg bg-slate-100 p-3 lg:col-span-3" data-testid="scheduled-lane">
@@ -413,7 +469,13 @@ function ScheduledLane({
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {orders.map((o) => (
-            <OrderCard key={`${o.order_id}:${o.version}`} order={o} locationId={locationId} isManager={isManager} />
+            <OrderCard
+              key={`${o.order_id}:${o.version}`}
+              order={o}
+              locationId={locationId}
+              isManager={isManager}
+              expiry={expiryByOrder.get(o.order_id)}
+            />
           ))}
         </ul>
       )}

@@ -114,7 +114,7 @@ function OpeningCountForm({
         });
       }}
     >
-      <h2 className="text-lg font-semibold">Post opening count (once per location)</h2>
+      <h2 className="text-lg font-semibold">Opening count</h2>
       <FormScanButton
         title="Scan counted items"
         context="count"

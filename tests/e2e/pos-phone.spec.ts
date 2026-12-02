@@ -61,7 +61,7 @@ test('an employee takes and pays for an order on a phone', async ({ page }) => {
   await expect(page.getByTestId('signed-in-as')).toContainText('employee');
   await nav.getByRole('link', { name: 'POS' }).click();
   await expect(nav).toBeHidden();
-  await expect(page.getByRole('heading', { name: /Staff POS/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^POS — / })).toBeVisible();
 
   const bar = page.getByTestId('pos-bottom-bar');
   await expect(bar).toContainText('Cart is empty');

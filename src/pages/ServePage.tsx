@@ -65,7 +65,7 @@ function MenuMix({ locationId }: { locationId: string }) {
       className="flex flex-col gap-3 rounded-md border border-slate-400 bg-white p-3"
     >
       <h2 id="mix-heading" className="text-lg font-semibold">
-        Menu-mix simulator (preview only)
+        Menu-mix simulator
       </h2>
       <div className="grid gap-2 sm:grid-cols-3">
         {(menu.data ?? []).map((i) => (
@@ -162,7 +162,7 @@ export function ServePage() {
   return (
     <section aria-labelledby="serve-heading" className="flex flex-col gap-4">
       <h1 id="serve-heading" className="text-2xl font-bold">
-        What can we serve? — {selectedLocation.location_name}
+        What can we serve — {selectedLocation.location_name}
       </h1>
       {view.isPending ? (
         <Loading />

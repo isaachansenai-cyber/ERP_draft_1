@@ -26,7 +26,7 @@ test('the owner at Provo: a discount typed as "10%" is explained, never breaks t
   await signIn(page, 'DEMO-OWNER');
   await page.locator('#location-select').selectOption('LOC-PRO');
   await page.goto('./#/pos');
-  await expect(page.getByRole('heading', { name: /Staff POS — Provo/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^POS — Provo/ })).toBeVisible();
   await page.getByRole('button', { name: /Brazilian Chicken Strogonoff/ }).click();
 
   const discount = page.getByLabel('Discount %');
@@ -38,11 +38,11 @@ test('the owner at Provo: a discount typed as "10%" is explained, never breaks t
 
   // The draft (with "10%") is kept: reloading and coming back still shows the POS.
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Staff POS — Provo/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^POS — Provo/ })).toBeVisible();
   await expect(page.getByLabel('Discount %')).toHaveValue('10%');
   await page.goto('./#/kitchen');
   await page.goto('./#/pos');
-  await expect(page.getByRole('heading', { name: /Staff POS — Provo/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^POS — Provo/ })).toBeVisible();
 
   // Fixing the value makes the order acceptable again.
   await page.getByLabel('Discount %').fill('10');

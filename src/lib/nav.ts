@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
   { to: '/staff', label: 'Staff time', end: false },
   { to: '/labels', label: 'Labels', end: false, managersOnly: true },
   { to: '/settings', label: 'Settings & setup', end: false, managersOnly: true },
+  { to: '/about', label: 'How this ERP was built', end: false, managersOnly: true },
 ];
 
 export function navFor(role: string | undefined): Array<{ to: string; label: string; end: boolean }> {

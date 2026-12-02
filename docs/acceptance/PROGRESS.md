@@ -598,3 +598,26 @@ Evidence: typecheck, lint and prettier clean; `test:unit` 93 passed (new: every 
   - `tests/unit/inventory-turnover.test.tsx` and `tests/e2e/inventory-turnover.spec.ts`.
 - Also in this change: the POS no longer fails when a discount is typed with a % sign (it was kept in the browser's unsent draft, so the POS failed on every visit); saved drafts are read back field by field; the screen error guard resets per screen.
 - To apply on the hosted demo after merging: run **Demo project setup** (applies 0033 and imports the stock history).
+
+## Fixes for the three riskiest edge cases, and "How this ERP was built" (2026-12-02)
+
+- From the system map's edge-case list (ADR 0055, CLAUDE.md D17):
+  - **Ghost stock:** count variance alerts on the Overview (counts more than 10% off, last 14 days).
+  - **Wrong receipt cost or count:**
+    - a price check at receiving (more than 50% from the PO price needs an audited acknowledgement);
+    - receipt corrections that move stock, average cost, the PO and invoice matching to the corrected figures without editing the receipt.
+  - **Reserved lot expiring before cooking:**
+    - later-pickup orders reserve only lots still good on the pickup day;
+    - the kitchen warns about reserved stock expiring before the order is due or by tomorrow.
+- **New screen:** "How this ERP was built", for managers and the owner, last tab; a fixed 2026-12-02 snapshot.
+- Migration `0034_edge_case_fixes.sql` (schema version 34).
+- Evidence:
+  - all migrations applied to a local Postgres 16 with the demo data loaded through the real scripts;
+  - the price check refused and then accepted with acknowledgement;
+  - a correction from 2 packs at 10× cost to 1 pack at the PO price returned the average cost to $0.0052/g, with ledger value and valuation equal ($156.00);
+  - invoice matching saw the corrected figures;
+  - a later-pickup order skipped the lot expiring tomorrow while today's order used it first;
+  - the kitchen warning and the count alert appeared;
+  - employees and other locations' managers were refused;
+  - CI runs `016_edge_case_fixes.test.sql`, `edge-case-fixes.test.ts` (integration and unit) and `about-and-alerts.spec.ts`.
+- **To apply on the hosted demo after merging:** run **Demo project setup** (applies 0034).

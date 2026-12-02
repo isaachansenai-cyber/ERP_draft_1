@@ -45,6 +45,12 @@ const EXACT: Record<string, string> = {
     'The amount is more than the balance due. Record only what was collected for this order.',
   'validation:over_receipt_requires_acknowledgement':
     'This receipt is more than was ordered. Tick the over-receipt acknowledgement to post it (audited).',
+  'validation:price_check_requires_acknowledgement':
+    'A pack cost is more than 50% above or below the purchase order price. Check it, then tick the price acknowledgement to post (audited).',
+  'validation:correction_exceeds_remaining':
+    'Only stock still in this lot (and not reserved for orders) can be taken back. Use a stock count for stock that has already been used or moved.',
+  'validation:no_change': 'Nothing changed: enter a different number of packs or pack cost.',
+  'validation:unknown_receipt_line': 'That receipt line no longer exists. Refresh and try again.',
   'validation:refund_method_required':
     'This order has a recorded payment. Choose how the refund is paid back; it is recorded with the cancellation.',
   'validation:refund_exceeds_line':
@@ -104,7 +110,7 @@ const EXACT: Record<string, string> = {
   'validation:note': 'The note is too long (500 characters at most).',
   'validation:pack_not_defined': 'That supplier item has no pack size yet. The owner sets it under Suppliers & packs.',
   'validation:reason_code': 'Choose a reason.',
-  'validation:note_required': 'Add a note for reason OTHER.',
+  'validation:note_required': 'Add a note: it is required here (for reason OTHER, or to explain a correction).',
 };
 
 interface Shortage {
@@ -123,7 +129,9 @@ export function describeError(code: string, detail?: Record<string, unknown> | n
   if (code === 'insufficient_stock') {
     const shortages = Array.isArray(detail?.shortages) ? (detail.shortages as Shortage[]) : [];
     if (shortages.length) {
-      return `Not enough stock: ${shortages
+      // A later pickup counts only stock still good on the pickup day (ADR 0055).
+      const goodUntil = typeof detail?.good_until === 'string' ? ` still good on ${detail.good_until}` : '';
+      return `Not enough stock${goodUntil}: ${shortages
         .map((s) => `${s.name ?? s.item_id} short by ${trimDecimal(s.shortfall)} ${s.base_unit ?? ''}`.trim())
         .join('; ')}. Nothing was reserved.`;
     }

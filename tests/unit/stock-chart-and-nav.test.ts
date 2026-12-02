@@ -82,4 +82,13 @@ describe('navigation by role (ADR 0033)', () => {
       expect(labels(role)).not.toContain('Waste reports');
     }
   });
+
+  it('"How this ERP was built" is the last tab, after Settings, for managers and the owner only', () => {
+    for (const role of ['manager', 'owner']) {
+      const l = labels(role);
+      expect(l.at(-1)).toBe('How this ERP was built');
+      expect(l.at(-2)).toBe('Settings & setup');
+    }
+    expect(labels('employee')).not.toContain('How this ERP was built');
+  });
 });

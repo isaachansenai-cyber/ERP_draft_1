@@ -8,7 +8,7 @@ set search_path = public, extensions;
 
 select plan(14);
 
-select is(public.get_schema_version(), 33, 'schema version is the latest migration');
+select ok(public.get_schema_version() >= 33, 'schema version includes 0033 (016 checks the latest)');
 select ok((select relrowsecurity from pg_class where oid = 'public.historical_inventory_daily'::regclass),
   'the stock history table has row-level security');
 select ok(has_function_privilege('authenticated', 'public.get_inventory_turnover(date, date, text[], text)', 'execute')
